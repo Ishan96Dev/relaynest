@@ -236,7 +236,7 @@ export function ModelDetail({ model, onClose, onToggleFavorite, onConfigureKey, 
             <Row label="Model"><code className="text-xs">{model.apiModelId}</code></Row>
             <Row label="Auth">
               <code className="text-xs">
-                {usesGoogleHeader ? `x-goog-api-key: $${"{"}${req.keyName}${"}"}` : `Authorization: Bearer $${"{"}${req.keyName}${"}"}`}
+                {(usesGoogleHeader ? "x-goog-api-key: " : "Authorization: Bearer ") + "${" + req.keyName + "}"}
               </code>
             </Row>
           </dl>
