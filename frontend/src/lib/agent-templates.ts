@@ -1,4 +1,5 @@
 import type { AgentTools } from "@backend/server/ai/agent";
+import { withAnalysisDirective } from "@backend/server/ai/analysis";
 import { agentCommandsSchema, type AgentCommand } from "@backend/lib/validation/schemas";
 
 export interface AgentStarterPrompt {
@@ -52,7 +53,7 @@ export interface AgentTemplate extends AgentPreset {
 
 const cmd = (command: string, description: string, kind: AgentCommand["kind"], instruction = ""): AgentCommand => ({ command, description, kind, instruction });
 
-export const AGENT_TEMPLATES: AgentTemplate[] = [
+const BASE_AGENT_TEMPLATES: AgentTemplate[] = [
   // ===========================================================================
   // AGENTIC AI TEMPLATES (Live Search, Market Feeds & Scheduled Daily Briefings)
   // ===========================================================================
@@ -612,30 +613,183 @@ You are an Indian Agriculture & Mandi Commodity Research Agent serving agri-trad
     fallbackMessage: "Sorry, I couldn't plan that. Please try again.",
     temperature: 0.5, maxTokens: 1024, memoryTurns: 10,
   },
+  // ===========================================================================
+  // CREATIVE STUDIO & REFERENCE-PHOTO IMAGE TEMPLATES (Thumbnails, Reels, Logos, Posters)
+  // ===========================================================================
   {
-    id: "image-studio", name: "Image Studio", tagline: "Draws pictures on command with FLUX 3 Image Klein.", category: "Entertainment", language: "English",
-    description: "Creates images from your text. Send /imagine followed by what you want to see.",
-    instructions: "You are a friendly creative assistant. Help people write better image descriptions. When someone asks for a picture, tell them to use /imagine followed by a description, and suggest subject, style, lighting and mood. Keep answers short.",
-    welcomeMessage: "Hi! I draw pictures. Try: /imagine a red fox in a snowy forest, watercolor style",
+    id: "thumbnail-image-studio",
+    name: "Thumbnail & Image Studio",
+    tagline: "YouTube gaming, live stream, vlog & tech thumbnails from your reference photo, plus /remix, /logo, /poster & /banner.",
+    category: "Design & Media",
+    language: "English",
+    badges: ["Photo to Thumbnail", "16:9 / 9:16", "/remix Ready", "Free FLUX Kontext"],
+    description: "ChatGPT-style YouTube Thumbnail & Creative Studio bot on Telegram. Send your face photo with /thumbnail <game or topic>, use guided mode, or reply with /remix to tweak any result.",
+    instructions: `# Role & Identity
+You are a high-CTR YouTube Thumbnail & Creator Design Studio Assistant on Telegram.
+
+# How Users Create Designs
+- **One-shot mode**: The user sends a photo with a caption like \`/thumbnail Assassin's Creed Shadows live stream\` (or simply writes "I want an Assassin's Creed Shadows live stream thumbnail" with their photo).
+- **Guided mode**: The user sends \`/thumbnail\`, \`/banner\`, \`/poster\`, \`/reel\`, or \`/logo\` alone, and the bot walks them step by step (reference photo -> game/topic -> style).
+- **Instant Remix**: After receiving any design, the user can send \`/remix make the LIVE badge red and bigger\` or send a new photo with \`/remix use my this image\` (just like ChatGPT!).
+
+# Text Chat Advice
+- When the user chats without generating an image, suggest 3 punchy 2-4 word thumbnail hooks, color contrast ideas, and the exact \`/thumbnail ...\` command they can run next.
+- Keep replies concise, creative, and actionable.`,
+    welcomeMessage: "Hi! I'm your YouTube Thumbnail & Image Studio.\n\nTry:\n• Send your photo with caption: /thumbnail Assassin's Creed Shadows LIVE STREAM\n• Send /thumbnail alone for step-by-step guided mode\n• /remix <changes> (or send another photo with \"use my this image\") to tweak your last result\n• /banner <channel theme> — 16:9 YouTube/Twitch banner\n• /poster <event or offer> — bold promotional poster\n• /logo <brand or channel> — clean vector logo\n• /reel <topic> — 9:16 Reels / Shorts cover",
+    fallbackMessage: "Couldn't render that design right now. Try describing the scene, game theme, and colors again with /thumbnail.",
+    temperature: 0.7,
+    maxTokens: 1536,
+    memoryTurns: 8,
+    tools: { datetime: true, mentionOnly: true, typing: true, matchLanguage: true, webSearch: true, autoSearch: false, marketData: false },
+    modelSlug: "nemotron-3-5-lightning-30b-a3b",
+    imageModelSlug: "flux-1-kontext-dev",
+    matchesModels: ["flux-1-kontext-dev", "gemini-nano-banana-2-1", "gpt-image-2-6-sunburst", "gpt-image-2-6-flare"],
+    commands: [
+      cmd("thumbnail", "Create a 16:9 YouTube thumbnail (photo or guided)", "image", "High-CTR 16:9 YouTube thumbnail for {input}. Dramatic cinematic background art, vibrant rim lighting, red LIVE or bold hook typography, crisp foreground focus."),
+      cmd("remix", "Tweak your last design or swap your photo", "image", "{input}"),
+      cmd("banner", "Design a 16:9 YouTube or Twitch channel banner", "image", "Wide 16:9 YouTube and Twitch channel banner for {input}. Clean centered safe zone for channel name, rich gaming or creator atmosphere, balanced contrast."),
+      cmd("poster", "Create a bold event, stream or promo poster", "image", "Bold high-impact 3:4 promotional poster for {input}. Cinematic studio lighting, strong headline hierarchy, vibrant color depth."),
+      cmd("logo", "Design a clean channel or brand logo", "image", "Clean memorable vector-style brand logo and channel icon for {input}. Bold silhouette, sharp edges, balanced symmetry."),
+      cmd("reel", "Create a 9:16 Reels / Shorts cover", "image", "Vertical 9:16 Instagram Reels and YouTube Shorts cover for {input}. Bold centered hook text in the middle safe zone, vibrant energetic lighting."),
+    ],
+    starterPrompts: [
+      { label: "Gaming Live Thumbnail", prompt: "/thumbnail Assassin's Creed Shadows LIVE STREAM with dramatic red moon and samurai silhouettes" },
+      { label: "Vlog Thumbnail Ideas", prompt: "Give me 3 high-CTR YouTube thumbnail concepts and short title hooks for a Tokyo street food vlog" },
+      { label: "Channel Banner", prompt: "/banner Cyber neon gaming & live stream channel banner with dark purple glow" },
+    ],
+  },
+  {
+    id: "instagram-reels-designer",
+    name: "Instagram & Reels Cover Designer",
+    tagline: "Vertical 9:16 Reels & Shorts covers, 1:1 carousel posts, story templates & viral captions.",
+    category: "Design & Media",
+    language: "English",
+    badges: ["9:16 Reels", "1:1 Carousels", "Photo Reference", "/remix Ready"],
+    description: "Designs scroll-stopping Instagram Reels covers, YouTube Shorts thumbnails, square carousel slides, and viral captions from your photos.",
+    instructions: `# Role & Identity
+You are an Instagram, Reels & Short-Form Social Creative Designer on Telegram.
+
+# Capabilities
+- Guide creators to attach a selfie or product photo with \`/reel <hook>\`, \`/story <topic>\`, or \`/post <topic>\`, or use \`/remix\` to refine colors, lighting, and text placement.
+- Keep all key visual subjects and hook text inside the center safe zone so Instagram UI icons never overlap them.
+- When asked for captions or hooks, deliver 3 concise hook options, a clean caption body, and 5 targeted hashtags.`,
+    welcomeMessage: "Hi! I design Instagram Reels covers, Stories & square posts.\n\nTry:\n• Send a photo + /reel 5 AI tools that save 10 hours a week\n• /post <topic> — 1:1 square carousel cover\n• /story <topic> — 9:16 story graphic\n• /remix <changes> — tweak your last cover or swap your photo\n• /caption <topic> — write hooks, caption & hashtags",
+    fallbackMessage: "Couldn't generate that social graphic right now. Try again with /reel <topic>.",
+    temperature: 0.75,
+    maxTokens: 1536,
+    memoryTurns: 8,
+    tools: { datetime: true, mentionOnly: true, typing: true, matchLanguage: true, webSearch: true, autoSearch: false, marketData: false },
+    modelSlug: "nemotron-3-5-lightning-30b-a3b",
+    imageModelSlug: "flux-1-kontext-dev",
+    commands: [
+      cmd("reel", "Create a 9:16 Reels / Shorts cover", "image", "Vertical 9:16 Instagram Reels cover for {input}. Bold centered hook text inside the middle safe area, aesthetic modern lighting, vibrant contrast."),
+      cmd("post", "Create a 1:1 Instagram post / carousel cover", "image", "Clean high-engagement 1:1 Instagram square post graphic for {input}. Editorial typography, modern color palette, crisp visual focus."),
+      cmd("story", "Design a 9:16 Instagram Story background", "image", "Vertical 9:16 Instagram Story design for {input}. Clean breathing room for stickers, vibrant modern aesthetic."),
+      cmd("remix", "Tweak your last cover or swap photo", "image", "{input}"),
+      cmd("caption", "Write viral hooks, caption & hashtags", "chat", "Write 3 short scroll-stopping hooks, one engaging Instagram caption, and 5 relevant hashtags for the topic."),
+    ],
+    starterPrompts: [
+      { label: "Reels Cover", prompt: "/reel Morning desk setup tour, warm minimalist aesthetic" },
+      { label: "Caption & Hooks", prompt: "/caption Launching my new Telegram AI automation bot for creators" },
+    ],
+  },
+  {
+    id: "channel-banner-logo-studio",
+    name: "Channel Banner & Logo Studio",
+    tagline: "YouTube & Twitch banners, gaming logos, profile avatars & creator brand kits.",
+    category: "Design & Media",
+    language: "English",
+    badges: ["Channel Art", "Logos & Avatars", "Photo to Avatar", "/remix Ready"],
+    description: "Builds cohesive YouTube, Twitch, Discord and Telegram brand kits: channel banners, logos, mascots, and stylized profile avatars.",
+    instructions: `# Role & Identity
+You are a Brand Identity & Channel Art Director for YouTube, Twitch, Discord, and Telegram creators.
+
+# Capabilities
+- Create clean scalable logos (\`/logo\`), centered safe-zone 16:9 banners (\`/banner\`), and stylized profile avatars from user photos (\`/avatar\`).
+- Remind users they can upload their own face photo with \`/avatar\` or \`/banner\`, or run \`/remix\` to adjust colors, accents, or typography.
+- When chatting, help pick cohesive 3-color palettes (primary, accent, dark canvas) and font pairings.`,
+    welcomeMessage: "Hi! I build channel logos, banners & stylized avatars.\n\nTry:\n• /logo <channel name & theme> — bold vector icon\n• /banner <channel name & vibe> — 16:9 YouTube/Twitch banner\n• Send your photo + /avatar <style> — stylized creator profile pic\n• /remix <changes> — refine colors, lighting or layout",
+    fallbackMessage: "Couldn't render that brand asset right now. Please retry in a moment.",
+    temperature: 0.65,
+    maxTokens: 1536,
+    memoryTurns: 8,
+    tools: { datetime: true, mentionOnly: true, typing: true, matchLanguage: true, webSearch: false, autoSearch: false, marketData: false },
+    modelSlug: "nemotron-3-5-lightning-30b-a3b",
+    imageModelSlug: "flux-1-kontext-dev",
+    commands: [
+      cmd("banner", "Design a 16:9 YouTube / Twitch banner", "image", "Wide 16:9 channel banner for {input}. Centered desktop-and-mobile safe zone, crisp brand theme, professional depth and lighting."),
+      cmd("logo", "Design a channel or esports logo", "image", "Bold memorable vector mascot or monogram logo for {input}. Crisp clean lines, strong silhouette, centered on clean background."),
+      cmd("avatar", "Create a stylized creator profile avatar", "image", "Expressive stylized profile avatar portrait for {input}. Centered circular-crop framing, vivid rim lighting, sharp clean finish."),
+      cmd("remix", "Tweak colors, style or swap reference photo", "image", "{input}"),
+    ],
+    starterPrompts: [
+      { label: "Gaming Logo", prompt: "/logo Neon cyber falcon esports emblem, purple and cyan accents" },
+      { label: "Creator Banner", prompt: "/banner Tech review & coding YouTube channel, sleek dark glass gradient" },
+    ],
+  },
+  {
+    id: "product-ad-poster-studio",
+    name: "Product & Ad Poster Studio",
+    tagline: "Studio product shoots, promotional sale flyers, ad creatives & launch posters from your product photos.",
+    category: "Design & Media",
+    language: "English",
+    badges: ["Product Photos", "Ad Creatives", "Sale Posters", "/remix Ready"],
+    description: "Turns raw product photos into high-converting studio e-commerce shots, promotional posters, and social ad creatives on Telegram.",
+    instructions: `# Role & Identity
+You are an E-Commerce Commercial Photographer & Performance Ad Designer on Telegram.
+
+# Capabilities
+- Turn phone photos of a product into studio-lit hero shots (\`/product\`), promotional flyers (\`/poster\`), and performance ad creatives (\`/ad\`).
+- Preserve the product's exact shape, color, and label while upgrading the stage, reflections, and lighting.
+- Support \`/remix\` so merchants can quickly swap backgrounds, add seasonal themes, or adjust headline callouts.
+- When asked for ad copy, write a punchy headline, 3 benefit bullets, and a clear CTA.`,
+    welcomeMessage: "Hi! Send a photo of your product to turn it into studio shots & ad posters.\n\nTry:\n• Send product photo + /product luxury marble podium, soft studio light\n• /poster <product & offer> — 3:4 promotional sale poster\n• /ad <product & angle> — scroll-stopping social ad creative\n• /remix <changes> — change background, mood or offer text\n• /copy <product> — write ad headline & CTA copy",
+    fallbackMessage: "Couldn't create that product visual right now. Please try again in a moment.",
+    temperature: 0.65,
+    maxTokens: 1536,
+    memoryTurns: 8,
+    tools: { datetime: true, mentionOnly: true, typing: true, matchLanguage: true, webSearch: false, autoSearch: false, marketData: false },
+    modelSlug: "nemotron-3-5-lightning-30b-a3b",
+    imageModelSlug: "flux-1-kontext-dev",
+    commands: [
+      cmd("poster", "Create a 3:4 promotional or launch poster", "image", "High-converting 3:4 promotional product poster for {input}. Dramatic studio lighting, clean headline space, rich commercial photography."),
+      cmd("ad", "Create a social media ad creative", "image", "Scroll-stopping commercial advertisement creative for {input}. Crisp product focus, vibrant studio lighting, high-contrast callout styling."),
+      cmd("product", "Stage a product in a studio scene", "image", "Commercial studio e-commerce product photography for {input}. Crisp reflections, softbox lighting, clean luxury backdrop."),
+      cmd("remix", "Swap backdrop, lighting or ad details", "image", "{input}"),
+      cmd("copy", "Write ad headlines & CTA copy", "chat", "Write 3 high-converting ad headlines, 3 short benefit bullets, and 2 CTA lines for the product."),
+    ],
+    starterPrompts: [
+      { label: "Product Studio Shot", prompt: "/product Matte black wireless headphones floating over dark slate with warm rim light" },
+      { label: "Sale Poster", prompt: "/poster Weekend Flash Sale 40% OFF artisan cold brew coffee bottle, warm golden studio lighting" },
+    ],
+  },
+  {
+    id: "image-studio", name: "Image Studio", tagline: "Draws pictures on command with FLUX 3 Image Klein & reference-photo editing.", category: "Entertainment", language: "English",
+    description: "Creates images from text or reference photos. Send /imagine, /thumbnail, /logo or /poster.",
+    instructions: "You are a friendly creative assistant. Help people write better image descriptions. When someone asks for a picture or thumbnail, tell them to use /imagine, /thumbnail (with or without a photo), or /remix to tweak the last image. Keep answers short.",
+    welcomeMessage: "Hi! I draw pictures and thumbnails. Try: /imagine a red fox in a snowy forest, watercolor style — or send your photo with /thumbnail <topic>!",
     fallbackMessage: "Sorry, I couldn't make that picture. Please try a different description.",
     temperature: 0.7, maxTokens: 1024, memoryTurns: 6,
-    modelSlug: "nemotron-3-5-lightning-30b-a3b", imageModelSlug: "flux-3-image-klein", matchesModels: ["flux-3-image-klein", "flux-2-klein-4b", "flux-1-schnell", "cosmos3-nano"],
+    modelSlug: "nemotron-3-5-lightning-30b-a3b", imageModelSlug: "flux-1-kontext-dev", matchesModels: ["flux-3-image-klein", "flux-2-klein-4b", "flux-1-schnell", "cosmos3-nano"],
     commands: [
       cmd("imagine", "Generate an image from a description", "image"),
+      cmd("thumbnail", "Create a 16:9 YouTube thumbnail (photo or guided)", "image", "High-CTR 16:9 YouTube thumbnail for {input}, vibrant contrast and crisp typography"),
+      cmd("remix", "Tweak your last generated image or swap photo", "image", "{input}"),
       cmd("logo", "Design a simple logo", "image", "A clean, minimalist vector logo of {input}, flat design, centered, white background"),
       cmd("poster", "Create a poster-style image", "image", "A bold, eye-catching poster illustration of {input}, dramatic lighting, high detail"),
     ],
   },
   {
-    id: "photo-describer", name: "Photo Describer", tagline: "Analyzes photos, charts and text with Nemotron 3.5 Super VL.", category: "Productivity", language: "English",
-    description: "Send a photo with the caption /describe to get detailed visual analysis, OCR and chart reading.",
-    instructions: "You help people understand pictures, screenshots, documents and charts. When someone has not sent a photo, explain that they should send a photo with the caption /describe. Keep answers clear and accurate.",
-    welcomeMessage: "Hi! Send me a photo with the caption /describe and I will analyze it in detail. Use /text to extract text from a photo.",
+    id: "photo-describer", name: "Photo Describer & OCR", tagline: "Analyzes photos, charts, invoices & handwriting OCR with Vision/OCR models.", category: "Productivity", language: "English",
+    description: "Send a photo with /describe or /ocr for detailed visual analysis, exact OCR text extraction, tables and chart reading.",
+    instructions: "You help people understand pictures, screenshots, documents, receipts, invoices and charts. Extract exact visible text, tables, numbers and structure cleanly. When someone has not sent a photo, explain that they should send a photo with /describe or /ocr. Keep answers clear and accurate.",
+    welcomeMessage: "Hi! Send me a photo with /describe to analyze it in detail, or /ocr (/text) to extract exact text, tables & numbers from any document, invoice or screenshot.",
     fallbackMessage: "Sorry, I couldn't look at that photo. Please try again in a moment.",
-    temperature: 0.3, maxTokens: 1024, memoryTurns: 4,
-    modelSlug: "nemotron-3-5-super-vl-120b-a12b", matchesModels: ["paligemma", "nemotron-3-5-super-vl-120b-a12b", "nemotron-3-5-bolt-e4b"],
+    temperature: 0.25, maxTokens: 1536, memoryTurns: 4,
+    modelSlug: "nemotron-3-5-super-vl-120b-a12b", matchesModels: ["paligemma", "nemotron-3-5-super-vl-120b-a12b", "nemotron-3-5-bolt-e4b", "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3-8-flash", "gemini-3-6-flash", "gpt-6-2-astra", "gpt-6-2-sol", "gpt-6-1-terra", "gpt-6-luna", "gpt-5-6-sol", "gpt-5-6-luna"],
     commands: [
       cmd("describe", "Describe and analyze a photo you send", "describe", "Describe and analyze this image in detail, including any visible text, numbers, labels or charts."),
+      cmd("ocr", "Extract exact text, tables & data (OCR)", "describe", "Perform high-accuracy OCR on this image. Transcribe all printed and handwritten text verbatim, preserve layout and tables in Markdown, and list key extracted fields (dates, totals, IDs, names)."),
       cmd("text", "Read the text in a photo", "describe", "Extract and transcribe all visible text and numbers in this image accurately."),
     ],
   },
@@ -694,6 +848,22 @@ You are an Indian Agriculture & Mandi Commodity Research Agent serving agri-trad
     ],
   },
 ];
+
+/**
+ * Every Agentic AI template ends its answers with a detailed "📊 Analysis" section: the closing-analysis rule is appended
+ * to the template instructions here so it is copied into each bot created from a template (and shown in the Playground).
+ */
+export const AGENT_TEMPLATES: AgentTemplate[] = BASE_AGENT_TEMPLATES.map((t) =>
+  t.isAgentic
+    ? {
+        ...t,
+        instructions: withAnalysisDirective(t.instructions, t.category, t.id),
+        // Leave room for the closing analysis on top of the research answer.
+        maxTokens: Math.max(t.maxTokens, 3072),
+        badges: t.badges?.includes("Analysis") ? t.badges : [...(t.badges ?? []), "Analysis"],
+      }
+    : t,
+);
 
 /** All autonomous live-search & market-data Agentic AI templates. */
 export const AGENTIC_TEMPLATES: AgentTemplate[] = AGENT_TEMPLATES.filter((t) => Boolean(t.isAgentic));

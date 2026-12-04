@@ -82,7 +82,7 @@ describe("model execution", () => {
     const by = (slug: string) => MODEL_CATALOG.find((m) => m.slug === slug)!;
     expect(supportsImageInput(by("nemotron-3-5-super-vl-120b-a12b"))).toBe(true);
     expect(supportsImageInput(by("nemotron-3-5-lightning-30b-a3b"))).toBe(false);
-    expect(PROVIDER_CATALOG.map((p) => p.source)).toEqual(["nvidia", "vercel"]);
+    expect(PROVIDER_CATALOG.map((p) => p.source)).toEqual(["nvidia", "vercel", "google", "openai"]);
     expect(by("nemotron-3-embed-1b").apiModelId).toBe("nvidia/nemotron-3.5-embed-1b");
     expect(by("gemma-4-31b-it").isActive).toBe(false);
     expect(by("gemma-4-31b-it").fallbackModelSlug).toBe("nemotron-3-5-super-vl-120b-a12b");
@@ -98,8 +98,9 @@ describe("model execution", () => {
     const resolvedFlux1 = await resolveModelFromDb({ slug: "flux-1-schnell", source: "nvidia", apiModelId: "black-forest-labs/flux.1-schnell" });
     expect(resolvedFlux1.model.slug).toBe("flux-3-image-klein");
     const activeImg = await getDbImageModels();
-    expect(activeImg.map((m) => m.slug)).toEqual(["flux-3-image-klein", "flux-2-klein-4b"]);
+    expect(activeImg.map((m) => m.slug)).toEqual(["flux-1-kontext-dev", "flux-3-image-klein", "flux-2-klein-4b"]);
     expect((await getDbDefaultImageModel())?.slug).toBe("flux-3-image-klein");
+    expect((await getDbDefaultImageModel(undefined, { requireReferenceImage: true }))?.slug).toBe("flux-1-kontext-dev");
 
     expect(stripThinkTags("<think>internal plan</think>\nFinal answer.")).toBe("Final answer.");
     expect(sniffImageMime("iVBORw0KGgo")).toEqual({ mime: "image/png", ext: "png" });
@@ -209,6 +210,7 @@ describe("agent update input", () => {
       username: "ish_bot",
       description: "Test bot",
       avatarPath: null,
+      referenceImagePath: null,
       language: "English",
       category: "Entertainment",
       modelSlug: "nemotron-3-5-lightning-30b-a3b",

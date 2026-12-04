@@ -15,6 +15,7 @@ import {
   ImagePlus,
   LayoutTemplate,
   Loader2,
+  Slash,
   Sparkles,
   TrendingUp,
   User,
@@ -24,12 +25,19 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import type { CitationSource, RetrievalMode } from "@backend/server/ai/citations";
+import { ALL_SLASH_COMMAND_SUGGESTIONS, getCommandAutoFill, type CommandAutoFillSpec } from "@backend/server/ai/command-autofill";
 import type { AgenticPayload, AgenticStepEvent } from "@backend/server/ai/market-data-types";
+import {
+  DESIGN_ASPECTS,
+  DESIGN_STYLES,
+  type DesignAspect,
+} from "@backend/server/ai/design-prompts";
 import {
   executionMode,
   PLAYGROUND_TOKEN_OPTIONS,
   recommendedMaxTokens,
   supportsImageInput,
+  supportsReferenceImage,
   type ModelDto,
 } from "@backend/server/ai/model-catalog";
 import type { SearchProviderChoice, SearchProviderDto, WebMediaPayload } from "@backend/server/ai/web-search-types";
@@ -180,9 +188,17 @@ export function Playground({
   const [text, setText] = React.useState("");
   const [inputType, setInputType] = React.useState<"query" | "passage">("query");
   const [prompt, setPrompt] = React.useState("");
+  const [refImages, setRefImages] = React.useState<string[]>([]);
+  const [imageAspect, setImageAspect] = React.useState<DesignAspect>("16:9");
+  const [imageStyle, setImageStyle] = React.useState<string>("");
+  const [remixMode, setRemixMode] = React.useState(false);
+  const refInputRef = React.useRef<HTMLInputElement>(null);
   const [question, setQuestion] = React.useState("");
+  const canRefImage = model ? supportsReferenceImage(model) : false;
   const [fe, setFe] = React.useState<{ prompt?: string; text?: string; question?: string }>({});
   const [busy, setBusy] = React.useState(false);
+  const [slashMenuOpen, setSlashMenuOpen] = React.useState(false);
+  const [autoFilling, setAutoFilling] = React.useState(false);
   const [error, setError] = React.useState<string>();
   const [result, setResult] = React.useState<RunResult | null>(null);
   const [thinkingClock, setThinkingClock] = React.useState<number>(() => Date.now());
@@ -655,6 +671,99 @@ export function Playground({
     } catch { setError("We couldn't read that image. Try another file."); }
   }
 
+  /** Adds 1-4 resized reference photos (up to 1024px JPEG) for photo-to-image thumbnail/banner/remix generation. */
+  async function pickRefImages(files: FileList | null) {
+    if (!files?.length) return;
+    setError(undefined);
+    const added: string[] = [];
+    for (const file of Array.from(files).slice(0, 4 - refImages.length)) {
+      if (!file.type.startsWith("image/")) {
+        setError("Choose image files (PNG, JPG or WebP).");
+        continue;
+      }
+      try {
+        const bmp = await createImageBitmap(file);
+        const maxDim = 1024;
+        const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bmp.width * scale));
+        canvas.height = Math.max(1, Math.round(bmp.height * scale));
+        canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        bmp.close();
+        added.push(canvas.toDataURL("image/jpeg", 0.88));
+      } catch {
+        setError("Could not read one of the selected images.");
+      }
+    }
+    if (added.length) setRefImages((prev) => [...prev, ...added].slice(0, 4));
+  }
+
+  const chatSlashCommands = React.useMemo<CommandAutoFillSpec[]>(() => {
+    const out: CommandAutoFillSpec[] = [];
+    const seen = new Set<string>();
+    for (const c of activeAgentTemplate?.commands ?? []) {
+      const spec = getCommandAutoFill(c.command, c.kind, c.instruction, c.description);
+      if (seen.has(spec.command)) continue;
+      seen.add(spec.command);
+      out.push(spec);
+    }
+    for (const spec of ALL_SLASH_COMMAND_SUGGESTIONS) {
+      if (seen.has(spec.command)) continue;
+      seen.add(spec.command);
+      out.push(spec);
+    }
+    return out;
+  }, [activeAgentTemplate]);
+
+  const chatSlashQuery = draft.startsWith("/") && !draft.includes(" ") ? draft.slice(1).toLowerCase() : null;
+  const visibleChatSlash = React.useMemo(() => {
+    if (!slashMenuOpen && chatSlashQuery === null) return [];
+    const q = chatSlashQuery ?? "";
+    return chatSlashCommands.filter((s) => !q || s.command.includes(q) || s.label.toLowerCase().includes(q)).slice(0, 8);
+  }, [chatSlashCommands, slashMenuOpen, chatSlashQuery]);
+
+  async function runAutoFillCommand(spec: CommandAutoFillSpec, target: "chat" | "image") {
+    setSlashMenuOpen(false);
+    const attached = target === "image" ? (refImages[0] ?? null) : image;
+    const prefix = target === "chat" && (spec.kind === "market" || spec.kind === "brief" || spec.kind === "search") ? `/${spec.command} ` : "";
+
+    if (!attached) {
+      if (target === "image") {
+        setPrompt(spec.defaultPrompt);
+        setFe((s) => ({ ...s, prompt: undefined }));
+      } else {
+        setDraft(`${prefix}${spec.defaultPrompt}`);
+      }
+      return;
+    }
+
+    setAutoFilling(true);
+    setError(undefined);
+    try {
+      const r = await api<{ prompt: string }>("/api/v1/ai/autofill-command", {
+        body: {
+          command: spec.command,
+          kind: spec.kind,
+          description: spec.label,
+          image: attached,
+          modelSlug: target === "chat" && model && supportsImageInput(model) ? model.slug : undefined,
+        },
+      });
+      const filled = r.ok && r.data.prompt ? r.data.prompt : spec.defaultPrompt;
+      if (target === "image") {
+        setPrompt(filled);
+        setFe((s) => ({ ...s, prompt: undefined }));
+      } else {
+        setDraft(`${prefix}${filled}`);
+      }
+    } catch {
+      if (target === "image") setPrompt(spec.defaultPrompt);
+      else setDraft(`${prefix}${spec.defaultPrompt}`);
+    } finally {
+      setAutoFilling(false);
+    }
+  }
+
   async function runOnce(e: React.FormEvent) {
     e.preventDefault();
     if (!model || busy) return;
@@ -666,7 +775,15 @@ export function Playground({
     if (Object.keys(found).length) { requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid=\"true\"]")?.focus()); return; }
     setResult(null);
     const body = mode === "embedding" ? { kind: "embedding", model: model.slug, text, inputType }
-      : mode === "image" ? { kind: "image", model: model.slug, prompt }
+      : mode === "image" ? {
+          kind: "image",
+          model: model.slug,
+          prompt,
+          ...(canRefImage && refImages.length ? { referenceImages: refImages } : {}),
+          aspectRatio: imageAspect,
+          ...(imageStyle ? { style: imageStyle } : {}),
+          ...(remixMode && refImages.length ? { remix: true } : {}),
+        }
       : { kind: "decision", model: model.slug, input: text, question };
     const r = await run(body);
     if (r) setResult(r);
@@ -1307,10 +1424,54 @@ export function Playground({
             </div>
             {error && <p role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-2.5 text-sm text-bad">{error}</p>}
             {image && (
-              <div className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-surface-2/70 px-2.5 py-1.5 text-xs">
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-2/70 px-2.5 py-1.5 text-xs">
                 <ImagePlus className="size-4 text-lavender" aria-hidden />
-                <span className="flex-1 truncate text-foreground/85">Image ready to send with your next message</span>
+                <span className="min-w-0 flex-1 truncate text-foreground/85">Image ready — auto-fill a prompt from this photo or type your own</span>
+                <button
+                  type="button"
+                  disabled={autoFilling || busy}
+                  onClick={() => void runAutoFillCommand(getCommandAutoFill("describe", "describe"), "chat")}
+                  className="inline-flex items-center gap-1 rounded-md border border-lavender/50 bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-lavender hover:bg-primary/25 disabled:opacity-50"
+                >
+                  {autoFilling ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Sparkles className="size-3" aria-hidden />}/describe
+                </button>
+                <button
+                  type="button"
+                  disabled={autoFilling || busy}
+                  onClick={() => void runAutoFillCommand(getCommandAutoFill("ocr", "describe"), "chat")}
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-semibold text-foreground/85 hover:border-lavender/50 disabled:opacity-50"
+                >
+                  /ocr
+                </button>
                 <button type="button" className="font-semibold text-bad hover:underline" onClick={() => setImage(null)}>Remove</button>
+              </div>
+            )}
+            {visibleChatSlash.length > 0 && (
+              <div className="mt-2 rounded-xl border border-lavender/35 bg-surface/95 p-1.5 shadow-lg">
+                <div className="flex items-center justify-between px-2 py-1">
+                  <p className="text-[10.5px] font-bold uppercase tracking-wide text-muted">
+                    {image ? "✨ Select command — Vision LLM will read your image & auto-fill" : "✨ Slash commands — click to auto-fill prompt"}
+                  </p>
+                  <button type="button" onClick={() => setSlashMenuOpen(false)} className="text-muted hover:text-foreground" aria-label="Close commands">
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                </div>
+                <ul className="grid max-h-48 gap-0.5 overflow-y-auto sm:grid-cols-2">
+                  {visibleChatSlash.map((spec) => (
+                    <li key={spec.command}>
+                      <button
+                        type="button"
+                        disabled={autoFilling}
+                        onClick={() => void runAutoFillCommand(spec, "chat")}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-primary/15"
+                      >
+                        <span className="font-bold text-lavender">/{spec.command}</span>
+                        <span className="min-w-0 flex-1 truncate text-muted">{spec.label}</span>
+                        <Sparkles className="size-3 shrink-0 text-lavender/75" aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
             {activeAgentTemplate?.starterPrompts && activeAgentTemplate.starterPrompts.length > 0 && turns.length > 0 && !busy && (
@@ -1328,6 +1489,17 @@ export function Playground({
               </div>
             )}
             <form onSubmit={sendChat} className="mt-3 flex items-end gap-2">
+              <Button
+                type="button"
+                variant={slashMenuOpen ? "subtle" : "outline"}
+                onClick={() => setSlashMenuOpen((v) => !v)}
+                disabled={busy || autoFilling}
+                title="Slash commands with prompt auto-fill (or type /)"
+                aria-label="Slash commands auto-fill"
+                className="size-11 shrink-0 px-0"
+              >
+                {autoFilling ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Slash className="size-4" aria-hidden />}
+              </Button>
               <Textarea
                 aria-label="Message"
                 rows={2}
@@ -1335,24 +1507,137 @@ export function Playground({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={
-                  marketData
-                    ? "Ask for NSE/BSE/MSE stock prices (single or detailed), /stock TCS, /market, /compare, or /brief..."
-                    : webSearch || agenticMode
-                      ? "Ask naturally or run /brief, /search, /rates, /exam, /score, /patch..."
-                      : kb.length > 0
-                        ? "Ask about your knowledge base..."
-                        : "Type a message..."
+                  autoFilling
+                    ? "Reading image and auto-filling prompt..."
+                    : marketData
+                      ? "Type / for auto-fill, or ask for NSE/BSE/MSE prices, /stock TCS, /market, /brief..."
+                      : webSearch || agenticMode
+                        ? "Type / for auto-fill (/describe, /ocr, /search, /brief...) or ask naturally..."
+                        : kb.length > 0
+                          ? "Type / for auto-fill or ask about your knowledge base..."
+                          : "Type / for command auto-fill (/describe, /ocr, /code...) or type a message..."
                 }
                 className="min-h-[52px] flex-1"
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
               />
-              <Button type="submit" disabled={busy || !draft.trim()} aria-label="Send message" className="size-11 px-0"><ArrowUp className="size-5" aria-hidden /></Button>
+              <Button type="submit" disabled={busy || autoFilling || !draft.trim()} aria-label="Send message" className="size-11 px-0"><ArrowUp className="size-5" aria-hidden /></Button>
             </form>
           </>
         ) : (
           <form onSubmit={runOnce} className="flex flex-1 flex-col gap-4">
             {mode === "image" ? (
-              <Field label="Prompt" htmlFor="pg-prompt" required error={fe.prompt}><Textarea id="pg-prompt" rows={4} maxLength={2000} value={prompt} onChange={(e) => { setPrompt(e.target.value); setFe((s) => ({ ...s, prompt: undefined })); }} placeholder="A futuristic neon city reflected in calm rain puddles at night, photorealistic" /></Field>
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Aspect Ratio" htmlFor="pg-aspect">
+                    <Select id="pg-aspect" value={imageAspect} onChange={(e) => setImageAspect(e.target.value as DesignAspect)}>
+                      {DESIGN_ASPECTS.map((a) => (
+                        <option key={a} value={a}>
+                          {a === "16:9" ? "16:9 · YouTube Thumbnail / Banner" : a === "9:16" ? "9:16 · Reels / Shorts / Story" : a === "1:1" ? "1:1 · Square / Logo / Post" : a === "3:4" ? "3:4 · Poster / Flyer" : "4:3 · Classic"}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Style Preset (optional)" htmlFor="pg-style">
+                    <Select id="pg-style" value={imageStyle} onChange={(e) => setImageStyle(e.target.value)}>
+                      <option value="">Auto / Custom prompt</option>
+                      {DESIGN_STYLES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </Select>
+                  </Field>
+                </div>
+
+                {canRefImage && (
+                  <div className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold">Reference Photos (up to 4) {remixMode && <Badge tone="info" className="ml-1 rounded-full text-[10px]">Remix mode</Badge>}</p>
+                        <p className="text-[11px] text-muted">Upload your portrait, channel logo, or game art — just like ChatGPT thumbnail editing.</p>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input
+                          ref={refInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => { void pickRefImages(e.target.files); e.target.value = ""; }}
+                        />
+                        <Button type="button" variant="outline" size="sm" disabled={refImages.length >= 4} onClick={() => refInputRef.current?.click()}>
+                          <ImagePlus className="size-3.5" aria-hidden />Add photo ({refImages.length}/4)
+                        </Button>
+                        {refImages.length > 0 && (
+                          <Button type="button" variant="ghost" size="sm" onClick={() => { setRefImages([]); setRemixMode(false); }}>Clear</Button>
+                        )}
+                      </div>
+                    </div>
+                    {refImages.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {refImages.map((src, idx) => (
+                          <div key={idx} className="group relative size-16 overflow-hidden rounded-lg border border-border bg-background">
+                            <img src={src} alt={`Reference ${idx + 1}`} className="size-full object-cover" />
+                            <button
+                              type="button"
+                              aria-label={`Remove reference ${idx + 1}`}
+                              onClick={() => setRefImages((prev) => prev.filter((_, j) => j !== idx))}
+                              className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded bg-black/75 text-white opacity-90 hover:bg-danger"
+                            >
+                              <X className="size-3" aria-hidden />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-muted">Auto-fill command:</span>
+                      {(["thumbnail", "remix", "banner", "poster", "reel", "product", "logo", "imagine"] as const).map((cmdName) => (
+                        <button
+                          key={cmdName}
+                          type="button"
+                          disabled={autoFilling || busy}
+                          onClick={() => void runAutoFillCommand(getCommandAutoFill(cmdName, "image"), "image")}
+                          className="rounded-full border border-border bg-surface-2/80 px-2 py-0.5 text-[11px] font-semibold text-foreground/85 transition hover:border-lavender/60 hover:bg-primary/15 hover:text-lavender disabled:opacity-50"
+                        >
+                          /{cmdName}
+                        </button>
+                      ))}
+                    </div>
+                    {refImages.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="subtle"
+                        size="sm"
+                        disabled={autoFilling || busy}
+                        onClick={() => void runAutoFillCommand(getCommandAutoFill(remixMode ? "remix" : "thumbnail", "image"), "image")}
+                      >
+                        {autoFilling ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Sparkles className="size-3.5" aria-hidden />}
+                        {autoFilling ? "Reading photo..." : "Auto-fill from photo"}
+                      </Button>
+                    )}
+                  </div>
+                  <Field label={remixMode ? "What would you like to change?" : "Prompt"} htmlFor="pg-prompt" required error={fe.prompt}>
+                    <Textarea
+                      id="pg-prompt"
+                      rows={4}
+                      maxLength={2000}
+                      value={prompt}
+                      onChange={(e) => { setPrompt(e.target.value); setFe((s) => ({ ...s, prompt: undefined })); }}
+                      placeholder={
+                        autoFilling
+                          ? "Vision LLM is reading your photo to auto-fill the prompt..."
+                          : remixMode
+                            ? "e.g. Use my second photo instead, make the LIVE badge red, and enlarge the title"
+                            : canRefImage
+                              ? "e.g. I want an Assassin's Creed Shadows live stream YouTube thumbnail with a red LIVE badge"
+                              : "A futuristic neon city reflected in calm rain puddles at night, photorealistic"
+                      }
+                    />
+                  </Field>
+                </div>
+              </div>
             ) : (
               <Field label={mode === "embedding" ? "Text to embed" : "Text to evaluate"} htmlFor="pg-text" required error={fe.text}><Textarea id="pg-text" rows={5} maxLength={8000} value={text} onChange={(e) => { setText(e.target.value); setFe((s) => ({ ...s, text: undefined })); }} placeholder={mode === "embedding" ? "How do I connect a Telegram bot?" : "The package arrived with a broken screen."} /></Field>
             )}
@@ -1366,13 +1651,33 @@ export function Playground({
               </div>
             )}
             {result?.kind === "image" && (
-              <ImageResult
-                base64={result.imageBase64}
-                prompt={prompt}
-                revisedPrompt={result.revisedPrompt}
-                name={model.name}
-                seconds={result.ms / 1000}
-              />
+              <div className="space-y-2">
+                <ImageResult
+                  base64={result.imageBase64}
+                  prompt={prompt}
+                  revisedPrompt={result.revisedPrompt}
+                  name={result.modelUsed || model.name}
+                  seconds={result.ms / 1000}
+                />
+                {canRefImage && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs">
+                    <span className="text-foreground/85">Want to tweak this result or swap your photo (like ChatGPT)?</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const mime = result.imageBase64.startsWith("iVBOR") ? "image/png" : result.imageBase64.startsWith("UklGR") ? "image/webp" : "image/jpeg";
+                        setRefImages([`data:${mime};base64,${result.imageBase64}`]);
+                        setRemixMode(true);
+                        setPrompt("");
+                      }}
+                    >
+                      <Sparkles className="size-3.5" aria-hidden />Remix this image
+                    </Button>
+                  </div>
+                )}
+              </div>
             )}
             {result?.kind === "decision" && (
               <div className="space-y-2 rounded-xl border border-border bg-surface-2/70 p-4">

@@ -7,14 +7,23 @@ import {
   formatTelegramPlainChunks,
   pickFeaturedLinkPreviewUrl,
 } from "@backend/server/ai/citations";
+import {
+  aspectForCommand,
+  defaultTemplateForCommand,
+  isDesignCommandName,
+  type DesignAspect,
+} from "@backend/server/ai/design-prompts";
 import { imagePrompt, usageText } from "@backend/server/ai/commands";
+import { MODEL_CATALOG, supportsImageInput } from "@backend/server/ai/model-catalog";
 import { analyzeImage, base64ToBytes, chat, generateImage, sniffImageMime } from "@backend/server/ai/provider";
 import { buildWebSearchSystemContext, webSearchToCitations } from "@backend/server/ai/web-search-types";
 import { logEvent } from "@backend/server/logger";
 import { parseSearchProviderPrefix, searchOpenWeb } from "@backend/server/search/web-search";
 import { enforceRateLimit } from "@backend/server/security/rate-limit";
 import { runAgenticTools } from "@backend/server/services/agentic-runner";
+import { loadAgentReferenceDataUri } from "@backend/server/services/ai-agents";
 import { getDbDefaultImageModel, getDbFastChatModel } from "@backend/server/services/ai-models";
+import { upsertDesignSession } from "@backend/server/services/bot-design-sessions";
 import type { ExecutionTracer } from "@backend/server/services/execution-trace";
 import {
   downloadFile,
@@ -56,7 +65,36 @@ export interface MediaCommandArgs {
   isGroup?: boolean;
   photo?: TelegramPhotoSize[];
   document?: TelegramDocument;
+  /** Optional photo from a message the user replied to (e.g. replying to a generated thumbnail to remix it). */
+  replyToPhoto?: TelegramPhotoSize[];
+  replyToDocument?: TelegramDocument;
+  /** Telegram file_ids from guided design mode or previous /remix result. */
+  extraFileIds?: string[];
+  /** Explicit output aspect ratio (auto-picked from command name if omitted). */
+  aspectRatio?: DesignAspect;
+  /** Optional style preset or description from guided design mode. */
+  style?: string;
+  /** True when editing an existing generated image (/remix). */
+  remix?: boolean;
+  /** Suppress owner default reference photo when user explicitly chose "skip" in guided mode. */
+  skipDefaultRef?: boolean;
   tracer?: ExecutionTracer;
+}
+
+export async function downloadTelegramImageAsDataUri(token: string, fileId: string, fallbackMime = "image/jpeg"): Promise<string | null> {
+  try {
+    const bytes = await downloadFile(token, fileId, MAX_PHOTO_BYTES * 2);
+    if (!bytes.length) return null;
+    const mime =
+      bytes[0] === 0x89 && bytes[1] === 0x50
+        ? "image/png"
+        : bytes[0] === 0x52 && bytes[1] === 0x49
+          ? "image/webp"
+          : fallbackMime;
+    return `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
+  } catch {
+    return null;
+  }
 }
 
 /** Runs an image, describe, or open-source web search command and delivers rich formatted Telegram output. */
@@ -94,25 +132,97 @@ export async function runMediaCommand(a: MediaCommandArgs): Promise<void> {
 
   if (a.command.kind === "image") {
     if (!a.input) return void (await sendText("usage_reply", usageText(a.command)));
-    // Resolves the top active image generation model from Supabase `public.ai_models` if none was selected on the agent.
-    const imageModel = a.config.imageModel ?? (await getDbDefaultImageModel());
-    if (!imageModel) return void (await sendText("no_image_model", "No image generation model is active in the catalog right now."));
+
     await enforceRateLimit(`img:${a.botId}:${a.chatId}`, 8, 60_000);
     void sendChatAction(a.token, a.chatId, "upload_photo").catch(() => undefined);
 
-    const promptText = imagePrompt(a.command, a.input);
-    // Keep Telegram's "sending a photo..." indicator alive (Telegram clears it after 5 s) while FLUX generates.
+    // Collect reference photos in clean order:
+    // - For /remix: previous result / replied-to photo first, then any newly attached photo ("use my this image").
+    // - For fresh design (/thumbnail, /banner, ...): attached photo(s) + guided session file IDs, or owner's saved default photo.
+    const refFileQueue: Array<{ fileId: string; mime?: string }> = [];
+    const seenIds = new Set<string>();
+    const enqueueFile = (fileId?: string, mime?: string) => {
+      if (!fileId || seenIds.has(fileId)) return;
+      seenIds.add(fileId);
+      refFileQueue.push({ fileId, mime });
+    };
+
+    const replyPicked = a.replyToPhoto?.length ? pickPhoto(a.replyToPhoto) : undefined;
+    const replyImgDoc = a.replyToDocument?.mime_type?.startsWith("image/") ? a.replyToDocument : undefined;
+    const msgPicked = a.photo?.length ? pickPhoto(a.photo) : undefined;
+    const msgImgDoc = a.document?.mime_type?.startsWith("image/") ? a.document : undefined;
+
+    if (a.remix) {
+      if (replyPicked) enqueueFile(replyPicked.file_id);
+      else if (replyImgDoc) enqueueFile(replyImgDoc.file_id, replyImgDoc.mime_type);
+      for (const fid of a.extraFileIds ?? []) enqueueFile(fid);
+      if (msgPicked) enqueueFile(msgPicked.file_id);
+      else if (msgImgDoc) enqueueFile(msgImgDoc.file_id, msgImgDoc.mime_type);
+    } else {
+      if (msgPicked) enqueueFile(msgPicked.file_id);
+      else if (msgImgDoc) enqueueFile(msgImgDoc.file_id, msgImgDoc.mime_type);
+      for (const fid of a.extraFileIds ?? []) enqueueFile(fid);
+      if (replyPicked) enqueueFile(replyPicked.file_id);
+      else if (replyImgDoc) enqueueFile(replyImgDoc.file_id, replyImgDoc.mime_type);
+    }
+
+    const referenceImages: string[] = [];
+    for (const item of refFileQueue.slice(0, 4)) {
+      const uri = await downloadTelegramImageAsDataUri(a.token, item.fileId, item.mime ?? "image/jpeg");
+      if (uri) referenceImages.push(uri);
+    }
+
+    // If no photo was attached on a design command, fall back to the agent owner's default face / channel-logo photo!
+    const isDesignCmd = isDesignCommandName(a.command.command) || Boolean(a.remix);
+    if (!referenceImages.length && isDesignCmd && !a.skipDefaultRef && a.config.referenceImagePath) {
+      const ownerRef = await loadAgentReferenceDataUri(a.config.referenceImagePath);
+      if (ownerRef) referenceImages.push(ownerRef);
+    }
+
+    const hasRefs = referenceImages.length > 0;
+    const aspectRatio = a.aspectRatio ?? aspectForCommand(a.command.command, a.input);
+
+    // Pick reference-capable model (free FLUX.1 Kontext first!) when reference photos exist; otherwise agent's image model.
+    const cfgImg = a.config.imageModel;
+    const cfgSupportsRef = Boolean(cfgImg && (cfgImg.slug === "flux-1-kontext-dev" || cfgImg.source === "google" || cfgImg.source === "openai"));
+    const imageModel = hasRefs
+      ? (cfgSupportsRef ? cfgImg! : (await getDbDefaultImageModel(undefined, { requireReferenceImage: true, workspaceId: a.workspaceId })) ?? cfgImg)
+      : (cfgImg && cfgImg.slug !== "flux-1-kontext-dev" ? cfgImg : await getDbDefaultImageModel(undefined, { workspaceId: a.workspaceId }));
+    if (!imageModel) return void (await sendText("no_image_model", "No image generation model is active in the catalog right now."));
+
+    const tpl = a.command.instruction.trim() || (isDesignCommandName(a.command.command) ? defaultTemplateForCommand(a.command.command) : "");
+    const promptForModel = hasRefs ? a.input : (tpl ? imagePrompt({ instruction: tpl }, a.input) : a.input.slice(0, 2000));
+
+    // Keep Telegram's "sending a photo..." indicator alive (Telegram clears it after 5 s) while image gen runs.
     const actionPulse = setInterval(() => {
       void sendChatAction(a.token, a.chatId, "upload_photo").catch(() => undefined);
     }, 4_500);
     let img: Awaited<ReturnType<typeof generateImage>>;
     try {
+      const runGen = () =>
+        generateImage(imageModel, promptForModel, {
+          maxBudgetMs: 44_000,
+          attemptTimeoutMs: hasRefs ? 18_000 : 12_000,
+          ...(hasRefs ? { referenceImages } : {}),
+          aspectRatio,
+          style: a.style,
+          promptTemplate: tpl || undefined,
+          remix: Boolean(a.remix),
+        });
       img = a.tracer
         ? await a.tracer.trace(
             "ai_image_generate",
             "ai.image_generate",
-            { model: imageModel.apiModelId, modelSlug: imageModel.slug, source: imageModel.source, prompt: promptText },
-            () => generateImage(imageModel, promptText, { maxBudgetMs: 42_000, attemptTimeoutMs: 12_000 }),
+            {
+              model: imageModel.apiModelId,
+              modelSlug: imageModel.slug,
+              source: imageModel.source,
+              prompt: promptForModel,
+              aspectRatio,
+              referenceCount: referenceImages.length,
+              remix: Boolean(a.remix),
+            },
+            runGen,
             (res) => {
               const sniffed = sniffImageMime(res.imageBase64);
               const byteLen = base64ToBytes(res.imageBase64).length;
@@ -128,15 +238,17 @@ export async function runMediaCommand(a: MediaCommandArgs): Promise<void> {
               };
             },
           )
-        : await generateImage(imageModel, promptText, { maxBudgetMs: 42_000, attemptTimeoutMs: 12_000 });
+        : await runGen();
     } finally {
       clearInterval(actionPulse);
     }
 
     const { mime, ext } = sniffImageMime(img.imageBase64);
     const bytes = base64ToBytes(img.imageBase64);
-    const caption = a.input.slice(0, 200);
-    const deliverPhoto = async (): Promise<{ messageId?: number }> => {
+    const caption = isDesignCmd || hasRefs
+      ? `${a.input.slice(0, 140)}\n\nTip: Reply with /remix <changes> or send another photo with "use my this image" to tweak it.`
+      : a.input.slice(0, 200);
+    const deliverPhoto = async (): Promise<{ messageId?: number; fileId?: string }> => {
       const slot = await reserveTelegramSendSlot(a.botId, a.chatId, {
         isGroup: a.isGroup,
         maxImmediateWaitMs: 3_500,
@@ -176,11 +288,29 @@ export async function runMediaCommand(a: MediaCommandArgs): Promise<void> {
           (res) => ({ delivered: true, messageId: res.messageId, mimeType: mime, bytes: bytes.length, caption }),
         )
       : await deliverPhoto();
+
+    // Persist the delivered Telegram file_id so the user can immediately follow up with /remix or "use my this image".
+    if (delivered.fileId) {
+      await upsertDesignSession({
+        botId: a.botId,
+        chatId: String(a.chatId),
+        workspaceId: a.workspaceId,
+        command: a.command.command,
+        step: null,
+        topic: null,
+        style: null,
+        refFileIds: [],
+        lastResultFileId: delivered.fileId,
+        lastPrompt: a.input.slice(0, 800),
+      });
+    }
+
     logEvent("backend", "info", `Delivered Telegram image via /${a.command.command}`, {
       botId: a.botId,
       model: img.modelSlug ?? imageModel.slug,
       bytes: bytes.length,
       mime,
+      refs: referenceImages.length,
       messageId: delivered.messageId,
     });
     return;
@@ -460,9 +590,12 @@ export async function runMediaCommand(a: MediaCommandArgs): Promise<void> {
 
     const baseTask = a.command.instruction.trim() || "Describe and analyze this image accurately in detail, reading any visible text, numbers, labels, and charts.";
     const userFocus = a.input.trim();
+    const isOcrCmd = a.command.command === "ocr" || a.command.command === "text";
     const prompt = userFocus
       ? `${baseTask}\n\nUser's specific request: ${userFocus}`
-      : baseTask;
+      : isOcrCmd
+        ? `${baseTask}\n\nPerform high-accuracy OCR: transcribe all visible text, tables, and numbers verbatim, then list key extracted fields.`
+        : `${baseTask}\n\nAlso include a final section titled "**✨ Ready-to-Use Prompt**" containing one clean, reusable prompt capturing this image's subject, style, text, and composition so the user can copy or remix it.`;
 
     const system = [
       `You are ${a.config.name}, an accurate, thorough multimodal AI assistant on Telegram.`,
@@ -474,12 +607,17 @@ export async function runMediaCommand(a: MediaCommandArgs): Promise<void> {
       .filter(Boolean)
       .join("\n");
 
+    const agentCatalogModel = a.config.model ? MODEL_CATALOG.find((m) => m.slug === a.config.model!.slug) : null;
+    const preferredVisionModel =
+      a.config.model && agentCatalogModel && supportsImageInput(agentCatalogModel) ? a.config.model : null;
+
     const callVision = () =>
       analyzeImage(prompt.slice(0, 1500), dataUrl, {
         system,
         maxTokens: Math.min(Math.max(a.config.maxTokens, 1536), 2048),
         temperature: 0.25,
-        timeoutMs: 20_000,
+        timeoutMs: 22_000,
+        preferredModel: preferredVisionModel,
       });
 
     const r = a.tracer

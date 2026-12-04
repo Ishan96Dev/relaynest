@@ -6,6 +6,7 @@ import { LiveAnalytics } from "@/components/analytics/live-analytics";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/page-header";
 import { isSupabaseConfigured } from "@backend/lib/env/public";
+import { requireAuth } from "@backend/server/auth/context";
 import { getAiUsage } from "@backend/server/services/ai-usage";
 import { getAnalytics } from "@backend/server/services/workspace-data";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   if (!isSupabaseConfigured()) return <AnalyticsView />;
   const { range } = await searchParams;
   const days = Number(range) === 30 ? 30 : 7;
-  const [a, ai] = await Promise.all([getAnalytics(days), getAiUsage(undefined, days)]);
+  const ctx = await requireAuth();
+  const canWrite = ctx.role === "owner" || ctx.role === "admin";
+  const [a, ai] = await Promise.all([getAnalytics(days), getAiUsage(ctx, days)]);
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-8">
@@ -37,7 +40,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <LiveAnalytics a={a} />
         )}
       </div>
-      <AiUsageSection data={ai} />
+      <AiUsageSection data={ai} canWrite={canWrite} />
     </div>
   );
 }

@@ -11,6 +11,16 @@ export interface TelegramLinkPreviewOptions {
   show_above_text?: boolean;
 }
 
+export interface TelegramInlineKeyboardButton {
+  text: string;
+  callback_data?: string;
+  url?: string;
+}
+
+export interface TelegramInlineKeyboardMarkup {
+  inline_keyboard: TelegramInlineKeyboardButton[][];
+}
+
 export interface TelegramBotInfo {
   id: number;
   username: string;
@@ -84,7 +94,7 @@ export async function getMe(token: string, timeoutMs = 10_000): Promise<Telegram
 
 /** Long-polling fallback for local development. Returns updates newer than `offset`. */
 export function getUpdates(token: string, offset?: number) {
-  return call<TelegramUpdate[]>(token, "getUpdates", { ...(offset !== undefined ? { offset } : {}), timeout: 0, limit: 25, allowed_updates: ["message"] });
+  return call<TelegramUpdate[]>(token, "getUpdates", { ...(offset !== undefined ? { offset } : {}), timeout: 0, limit: 25, allowed_updates: ["message", "callback_query"] });
 }
 
 export function setWebhook(token: string, url: string, secretToken: string) {
@@ -109,7 +119,11 @@ export function sendMessage(
   chatId: number | string,
   text: string,
   parseMode?: "Markdown" | "HTML",
-  opts?: { disableWebPagePreview?: boolean; linkPreviewOptions?: TelegramLinkPreviewOptions },
+  opts?: {
+    disableWebPagePreview?: boolean;
+    linkPreviewOptions?: TelegramLinkPreviewOptions;
+    replyMarkup?: TelegramInlineKeyboardMarkup;
+  },
 ) {
   const previewPayload = opts?.linkPreviewOptions
     ? { link_preview_options: opts.linkPreviewOptions }
@@ -121,6 +135,15 @@ export function sendMessage(
     text,
     ...(parseMode ? { parse_mode: parseMode } : {}),
     ...previewPayload,
+    ...(opts?.replyMarkup ? { reply_markup: opts.replyMarkup } : {}),
+  });
+}
+
+/** Acknowledges an inline keyboard button tap so Telegram clears the spinner immediately. */
+export function answerCallbackQuery(token: string, callbackQueryId: string, text?: string) {
+  return call<true>(token, "answerCallbackQuery", {
+    callback_query_id: callbackQueryId,
+    ...(text ? { text: text.slice(0, 180) } : {}),
   });
 }
 
@@ -342,7 +365,7 @@ export async function sendPhoto(
   caption?: string,
   filename = "image.jpg",
   mime?: string,
-): Promise<{ messageId?: number }> {
+): Promise<{ messageId?: number; fileId?: string }> {
   const detectedMime =
     mime ??
     (bytes[0] === 0x89 && bytes[1] === 0x50
@@ -360,14 +383,19 @@ export async function sendPhoto(
   } catch {
     throw Errors.upstream("Could not reach Telegram.");
   }
-  const json = (await res.json().catch(() => null)) as TgResponse<{ message_id?: number }> | null;
+  const json = (await res.json().catch(() => null)) as TgResponse<{ message_id?: number; photo?: TelegramPhotoSize[] }> | null;
   if (!json?.ok) {
     const code = json?.error_code ?? res.status;
     if (code === 401 || code === 404) throw Errors.telegramBotDeleted();
     if (code === 429) throw Errors.telegramRateLimited(parseRetryAfterSec(res, json));
     throw Errors.upstream(json?.description ? `Telegram: ${json.description}` : "Telegram did not accept the picture.");
   }
-  return { messageId: typeof json.result?.message_id === "number" ? json.result.message_id : undefined };
+  const photos = json.result?.photo;
+  const largest = Array.isArray(photos) && photos.length ? photos[photos.length - 1]?.file_id : undefined;
+  return {
+    messageId: typeof json.result?.message_id === "number" ? json.result.message_id : undefined,
+    fileId: typeof largest === "string" ? largest : undefined,
+  };
 }
 
 /** Downloads a file a user sent to the bot. Refuses anything larger than maxBytes. */
@@ -390,6 +418,17 @@ export async function downloadFile(token: string, fileId: string, maxBytes: numb
 export interface TelegramPhotoSize { file_id: string; width: number; height: number; file_size?: number }
 export interface TelegramDocument { file_id: string; file_name?: string; mime_type?: string; file_size?: number }
 
+export interface TelegramCallbackQuery {
+  id: string;
+  from: { id: number; first_name?: string; username?: string };
+  message?: {
+    message_id: number;
+    chat: { id: number; type: string };
+    text?: string;
+  };
+  data?: string;
+}
+
 export interface TelegramUpdate {
   update_id: number;
   message?: {
@@ -398,7 +437,16 @@ export interface TelegramUpdate {
     caption?: string;
     photo?: TelegramPhotoSize[];
     document?: TelegramDocument;
+    reply_to_message?: {
+      message_id: number;
+      text?: string;
+      caption?: string;
+      photo?: TelegramPhotoSize[];
+      document?: TelegramDocument;
+      from?: { id: number; is_bot?: boolean; username?: string };
+    };
     chat: { id: number; type: string };
     from?: { id: number; first_name?: string; username?: string };
   };
+  callback_query?: TelegramCallbackQuery;
 }

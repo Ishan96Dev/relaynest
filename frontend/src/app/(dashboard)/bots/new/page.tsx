@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { isSupabaseConfigured } from "@backend/lib/env/public";
 import { modelSlug } from "@backend/lib/validation/schemas";
 import { requireAuth } from "@backend/server/auth/context";
-import { canPowerAgent } from "@backend/server/ai/model-catalog";
+import { canPowerAgent, isModelAvailable } from "@backend/server/ai/model-catalog";
 import { demoModels, listModels } from "@backend/server/services/ai-models";
 
 export const metadata = { title: "Create Your Bot" };
@@ -22,10 +22,11 @@ export default async function NewBotPage({ searchParams }: { searchParams: Promi
   const ai = sp.type === "ai";
   const demo = !isSupabaseConfigured();
 
-  // Models that can power an agent. A model chosen in the catalog arrives as ?model=<slug>; unknown slugs are ignored.
+  // Models that can power an agent. Paid BYOK models only appear once their workspace API key is added in Model Catalog.
   const all = ai ? (demo ? demoModels() : await listModels(await requireAuth())) : [];
-  const models = all.filter(canPowerAgent);
-  const imageModels = all.filter((m) => m.modelType === "image_generation");
+  const unlocked = all.filter(isModelAvailable);
+  const models = unlocked.filter(canPowerAgent);
+  const imageModels = unlocked.filter((m) => m.modelType === "image_generation");
   const parsed = modelSlug.safeParse(sp.model);
   const preselect = parsed.success && models.some((m) => m.slug === parsed.data) ? parsed.data : null;
   return (

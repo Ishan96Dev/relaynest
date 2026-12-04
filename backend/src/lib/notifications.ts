@@ -211,6 +211,8 @@ export const NOTIFICATION_RULES: Record<string, NotificationRule> = {
   plan_expiring: { inappKey: "billing", defaultEmailKey: "billing", critical: true, actionUrl: "/settings/billing" },
   subscription_cancelled: { inappKey: "billing", defaultEmailKey: "billing", critical: true, actionUrl: "/settings/billing" },
   plan_limit: { inappKey: "billing", defaultEmailKey: "billing", critical: true, actionUrl: "/settings/billing" },
+  paid_spend_limit_reached: { inappKey: "billing", defaultEmailKey: "billing", critical: true, actionUrl: "/analytics" },
+  paid_spend_alert: { inappKey: "billing", defaultEmailKey: "billing", critical: true, actionUrl: "/analytics" },
 
   // Workspace & Profile
   workspace_updated: { inappKey: "workspace", actionUrl: "/settings/workspace" },

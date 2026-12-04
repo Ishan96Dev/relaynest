@@ -2,7 +2,10 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { nvidiaPricing } from "@backend/lib/env/integrations";
 import { createAdminClient } from "@backend/lib/supabase/admin";
+import type { ModelSource } from "@backend/server/ai/model-catalog";
+import { estimateModelCostUsd, isPaidModelSource } from "@backend/server/ai/pricing";
 import { logEvent } from "@backend/server/logger";
+import { recordPaidSpendNotification } from "@backend/server/services/ai-budget";
 export type UsageOrigin = "playground" | "agent" | "knowledge" | "api";
 export interface UsageScope {
   workspaceId: string;
@@ -18,10 +21,12 @@ export interface UsageScope {
  */
 const store = new AsyncLocalStorage<UsageScope>();
 export const withUsageScope = <T>(scope: UsageScope, fn: () => Promise<T>): Promise<T> => store.run(scope, fn);
+/** Returns the active workspace/origin scope for the current async execution, if any. */
+export const currentUsageScope = (): UsageScope | undefined => store.getStore();
 export type UsageKind = "chat" | "embedding" | "image" | "decision" | "vision";
 export interface UsageRecord {
   slug: string;
-  source: "nvidia" | "vercel";
+  source: ModelSource;
   apiModelId: string;
   kind: UsageKind;
   promptTokens: number;
@@ -60,14 +65,24 @@ async function costOf(r: UsageRecord): Promise<number> {
     const p = nvidiaPricing();
     return (r.promptTokens * p.inputPerMTok + r.completionTokens * p.outputPerMTok) / 1_000_000;
   }
-  const price = await gatewayPrice(r.apiModelId);
-  return price ? r.promptTokens * price.prompt + r.completionTokens * price.completion : 0;
+  if (r.source === "vercel") {
+    const price = await gatewayPrice(r.apiModelId);
+    return price ? r.promptTokens * price.prompt + r.completionTokens * price.completion : 0;
+  }
+  return estimateModelCostUsd({
+    slug: r.slug,
+    apiModelId: r.apiModelId,
+    kind: r.kind,
+    promptTokens: r.promptTokens,
+    completionTokens: r.completionTokens,
+  });
 }
 /** Stores one metered call. Never throws: losing a usage row must not fail the user's request. */
 export async function recordUsage(r: UsageRecord): Promise<void> {
   const scope = store.getStore();
   if (!scope) return;
   try {
+    const cost = Number((await costOf(r)).toFixed(8));
     await createAdminClient().from("ai_usage_events").insert({
       workspace_id: scope.workspaceId,
       user_id: scope.userId ?? null,
@@ -81,11 +96,14 @@ export async function recordUsage(r: UsageRecord): Promise<void> {
       prompt_tokens: r.promptTokens,
       completion_tokens: r.completionTokens,
       total_tokens: r.totalTokens,
-      cost_usd: Number((await costOf(r)).toFixed(8)),
+      cost_usd: cost,
       latency_ms: r.latencyMs,
       provider_request_id: r.requestId ?? null,
     });
-    logEvent("llm", "info", `${r.source} ${r.slug} (${scope.origin}) · ${r.totalTokens} tok · ${r.latencyMs} ms`);
+    if (isPaidModelSource(r.source)) {
+      void recordPaidSpendNotification(scope.workspaceId, cost, r.slug).catch(() => undefined);
+    }
+    logEvent("llm", "info", `${r.source} ${r.slug} (${scope.origin}) · ${r.totalTokens} tok · $${cost.toFixed(5)} · ${r.latencyMs} ms`);
   } catch {
     logEvent("llm", "error", `Could not record usage for ${r.slug}`);
   }

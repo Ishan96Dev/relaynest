@@ -5,5 +5,7 @@ export function aiKeys() {
   return {
     nvidia: process.env.NVIDIA_API_KEY?.trim() || undefined,
     gateway: process.env.AI_GATEWAY_API_KEY?.trim() || undefined,
+    gemini: process.env.GEMINI_API_KEY?.trim() || undefined,
+    openai: process.env.OPENAI_API_KEY?.trim() || undefined,
   };
 }

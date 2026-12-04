@@ -4,7 +4,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { isSupabaseConfigured } from "@backend/lib/env/public";
-import { canPowerAgent } from "@backend/server/ai/model-catalog";
+import { canPowerAgent, isModelAvailable } from "@backend/server/ai/model-catalog";
 import { requireAuth } from "@backend/server/auth/context";
 import { listAiAgents } from "@backend/server/services/ai-agents";
 import { listModels } from "@backend/server/services/ai-models";
@@ -22,7 +22,8 @@ export default async function AiAgentsPage() {
   }
   const ctx = await requireAuth();
   const [agents, allModels] = await Promise.all([listAiAgents(ctx), listModels(ctx).catch(() => [])]);
-  const models = allModels.filter(canPowerAgent);
+  const usedSlugs = new Set(agents.map((a) => a.modelSlug).filter(Boolean));
+  const models = allModels.filter((m) => canPowerAgent(m) && (isModelAvailable(m) || usedSlugs.has(m.slug)));
   const canWrite = ctx.role === "owner" || ctx.role === "admin";
   return (
     <div className="mx-auto max-w-[1400px]">

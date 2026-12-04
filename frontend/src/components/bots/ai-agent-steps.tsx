@@ -1,10 +1,13 @@
 "use client";
-import { AlertCircle, Bot, Check, CheckCircle2, ExternalLink, LayoutTemplate, Plus, Save, Trash2, XCircle } from "lucide-react";
+import { AlertCircle, Bot, Check, CheckCircle2, ExternalLink, ImagePlus, LayoutTemplate, Plus, Save, Sparkles, Trash2, Upload, XCircle } from "lucide-react";
+/* Reference photo preview can be a local blob URL or signed Supabase URL. */
+/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import * as React from "react";
 import type { AgentTools } from "@backend/server/ai/agent";
 import { RESERVED_COMMANDS, type AgentCommand } from "@backend/lib/validation/schemas";
-import type { ModelDto } from "@backend/server/ai/model-catalog";
+import { getCommandAutoFill } from "@backend/server/ai/command-autofill";
+import { supportsReferenceImage, type ModelDto } from "@backend/server/ai/model-catalog";
 import type { AiAgentDto, KnowledgeDto } from "@backend/server/services/ai-agents";
 import { KnowledgeTemplateModal } from "@/components/ai/knowledge-template-picker";
 import { PromptTemplateModal } from "@/components/ai/prompt-template-picker";
@@ -58,6 +61,7 @@ export const CATEGORIES = [
   "Education",
   "Sports",
   "Gaming",
+  "Design & Media",
   "Business & Ops",
   "Legal & Tax",
   "Shopping & Deals",
@@ -76,10 +80,28 @@ export type FieldErrors = Partial<Record<keyof AgentForm | "telegram", string>>;
 export const TOKEN_RE = /^\d{5,16}:[A-Za-z0-9_-]{30,50}$/;
 const TOKEN_OPTIONS = [256, 512, 1024, 2048, 4096];
 
-export function StepBasics({ form, patch, errors, onName, onUsername, avatarUrl, pending, onPending, saving, disabledUpload, usernameLocked = false }: {
+export function StepBasics({
+  form,
+  patch,
+  errors,
+  onName,
+  onUsername,
+  avatarUrl,
+  pending,
+  onPending,
+  saving,
+  disabledUpload,
+  usernameLocked = false,
+  refImageUrl = null,
+  refImageBusy = false,
+  onPickRefImage,
+  onRemoveRefImage,
+}: {
   form: AgentForm; patch: Patch; errors: FieldErrors; onName: (v: string) => void; onUsername: (v: string) => void;
   avatarUrl: string | null; pending: PendingImage; onPending: (p: PendingImage) => void; saving: boolean; disabledUpload: boolean; usernameLocked?: boolean;
+  refImageUrl?: string | null; refImageBusy?: boolean; onPickRefImage?: (file: File) => void; onRemoveRefImage?: () => void;
 }) {
+  const refInput = React.useRef<HTMLInputElement>(null);
   return (
     <div className="space-y-4">
       <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -96,10 +118,46 @@ export function StepBasics({ form, patch, errors, onName, onUsername, avatarUrl,
         <Textarea id="agent-description" rows={4} value={form.description} maxLength={DESC_MAX} placeholder="An intelligent AI assistant that answers questions, provides updates and helps with automation."
           onChange={(e) => patch({ description: e.target.value })} />
       </Field>
-      <div>
-        <p className="mb-1.5 text-sm font-semibold">Agent Avatar <span className="font-normal text-muted">(optional)</span></p>
-        <FileUpload value={avatarUrl} pending={pending} onPendingChange={onPending} saving={saving} shape="square" size={512} title="Upload Image"
-          hint="PNG, JPG or WebP. Max 2 MB." fallback={<Bot className="size-8" />} disabled={disabledUpload} disabledReason="Demo mode: connect Supabase to upload an avatar." />
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div>
+          <p className="mb-1.5 text-sm font-semibold">Agent Avatar <span className="font-normal text-muted">(optional)</span></p>
+          <FileUpload value={avatarUrl} pending={pending} onPendingChange={onPending} saving={saving} shape="square" size={512} title="Upload Image"
+            hint="PNG, JPG or WebP. Max 2 MB." fallback={<Bot className="size-8" />} disabled={disabledUpload} disabledReason="Demo mode: connect Supabase to upload an avatar." />
+        </div>
+        {onPickRefImage && (
+          <div>
+            <p className="mb-1.5 text-sm font-semibold">Default Reference Photo <span className="font-normal text-muted">(optional)</span></p>
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-2/60 p-3">
+              <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-surface text-muted">
+                {refImageUrl ? (
+                  <img src={refImageUrl} alt="Default reference" className="size-full object-cover" />
+                ) : (
+                  <ImagePlus className="size-6" aria-hidden />
+                )}
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-xs text-muted">Your face or channel logo. Used automatically by /thumbnail, /banner &amp; /poster when no photo is sent.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <input
+                    ref={refInput}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) onPickRefImage(f); e.target.value = ""; }}
+                  />
+                  <Button type="button" variant="outline" size="sm" disabled={disabledUpload || refImageBusy} onClick={() => refInput.current?.click()}>
+                    <Upload className="size-3.5" aria-hidden />{refImageBusy ? "Uploading..." : refImageUrl ? "Replace" : "Upload Photo"}
+                  </Button>
+                  {refImageUrl && onRemoveRefImage && (
+                    <Button type="button" variant="ghost" size="sm" disabled={disabledUpload || refImageBusy} onClick={onRemoveRefImage}>
+                      <Trash2 className="size-3.5" aria-hidden />Remove
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field label="Primary Language" htmlFor="agent-language" required>
@@ -145,15 +203,19 @@ export function StepModel({ form, patch, models, imageModels, error, errors }: {
         <Field
           label="Image model (optional)"
           htmlFor="agent-image-model"
-          hint={`Used by /imagine and image commands. Defaults to ${imageModels[0]?.name ?? "FLUX 3 Image Klein"} automatically if left on Auto.`}
+          hint={`Used by /thumbnail, /remix, /imagine and design commands. Photo-to-image defaults to FLUX.1 Kontext (free); add Gemini or OpenAI keys in Model Catalog to unlock paid fallbacks.`}
         >
           <Select
             id="agent-image-model"
             value={imageModels.some((m) => m.slug === form.imageModelSlug) ? (form.imageModelSlug ?? "") : ""}
             onChange={(e) => patch({ imageModelSlug: e.target.value || null })}
           >
-            <option value="">Auto ({imageModels[0]?.name ?? "FLUX 3 Image Klein"})</option>
-            {imageModels.map((m) => <option key={m.slug} value={m.slug}>{m.name} ({m.providerName})</option>)}
+            <option value="">Auto (FLUX.1 Kontext for photos · FLUX 3 for text)</option>
+            {imageModels.map((m) => (
+              <option key={m.slug} value={m.slug}>
+                {m.name} ({m.providerName}{supportsReferenceImage(m) ? " · Photo to Image" : ""}{m.isPaidProvider ? " · Paid Key Active" : " · Free"})
+              </option>
+            ))}
           </Select>
         </Field>
       )}
@@ -461,18 +523,29 @@ const KIND_HINT: Record<AgentCommand["kind"], string> = {
   describe: "What should the model look for? For example: Read all the text in this image.",
 };
 const PRESETS: AgentCommand[] = [
+  { command: "thumbnail", description: "Create a 16:9 YouTube thumbnail (photo or guided)", kind: "image", instruction: "High-CTR 16:9 YouTube thumbnail for {input}. Dramatic cinematic artwork, vibrant lighting, bold readable title." },
+  { command: "remix", description: "Tweak your last design or swap your photo", kind: "image", instruction: "{input}" },
+  { command: "banner", description: "Design a 16:9 YouTube / Twitch banner", kind: "image", instruction: "Wide 16:9 channel banner for {input}, centered safe area, rich visual atmosphere." },
+  { command: "poster", description: "Create a bold 3:4 promotional poster", kind: "image", instruction: "Bold high-impact 3:4 promotional poster for {input}, studio lighting, crisp typography." },
+  { command: "reel", description: "Create a 9:16 Reels / Shorts cover", kind: "image", instruction: "Vertical 9:16 Reels and Shorts cover for {input}, bold centered hook text, vibrant contrast." },
+  { command: "logo", description: "Design a clean channel or brand logo", kind: "image", instruction: "Clean memorable vector logo for {input}, bold silhouette, sharp edges." },
   { command: "stock", description: "Live NSE/BSE/MSE stock quote or full analysis", kind: "market", instruction: "Fetch live NSE/BSE/MSE stock prices; give single price or detailed breakdown as requested." },
   { command: "market", description: "NIFTY 50, SENSEX & Indian market overview", kind: "market", instruction: "Fetch live NIFTY 50, SENSEX, BANK NIFTY, INDIA VIX and market headlines." },
   { command: "brief", description: "On-demand live intelligence briefing", kind: "brief", instruction: "" },
   { command: "search", description: "Search the web with details, images & videos", kind: "search", instruction: "" },
   { command: "imagine", description: "Generate an image from a description", kind: "image", instruction: "" },
-  { command: "describe", description: "Describe a photo you send", kind: "describe", instruction: "Describe this image." },
+  { command: "describe", description: "Describe a photo you send", kind: "describe", instruction: "Describe this image in detail, including subjects, visible text, numbers, labels and charts." },
+  { command: "ocr", description: "Extract exact text, tables & data (OCR)", kind: "describe", instruction: "Perform high-accuracy OCR on this image. Transcribe all printed and handwritten text verbatim, preserve tables in Markdown, and list key fields." },
   { command: "translate", description: "Translate text", kind: "chat", instruction: "Translate the text. Use the language the person names, or English if none is named." },
 ];
 
 function CommandsEditor({ form, patch, imageModels = [] }: { form: AgentForm; patch: Patch; imageModels?: ModelDto[] }) {
   const problem = validateCommands(form.commands);
-  const defaultImgSlug = imageModels.find((m) => m.slug === "flux-3-image-klein")?.slug ?? imageModels[0]?.slug ?? null;
+  const defaultImgSlug =
+    imageModels.find((m) => m.slug === "flux-1-kontext-dev")?.slug ??
+    imageModels.find((m) => m.slug === "flux-3-image-klein")?.slug ??
+    imageModels[0]?.slug ??
+    null;
   const set = (i: number, p: Partial<AgentCommand>) => {
     const nextCmds = form.commands.map((c, j) => (j === i ? { ...c, ...p } : c));
     patch({
@@ -505,7 +578,25 @@ function CommandsEditor({ form, patch, imageModels = [] }: { form: AgentForm; pa
                 <Button variant="ghost" size="sm" aria-label={`Remove /${c.command || "command"}`} onClick={() => patch({ commands: form.commands.filter((_, j) => j !== i) })}><Trash2 className="size-4" aria-hidden /></Button>
               </div>
               <Input aria-label={`Command ${i + 1} description`} value={c.description} maxLength={100} onChange={(e) => set(i, { description: e.target.value })} placeholder="Short description for the Telegram menu" />
-              <Textarea aria-label={`Command ${i + 1} instruction`} rows={2} maxLength={1000} value={c.instruction} onChange={(e) => set(i, { instruction: e.target.value })} placeholder={KIND_HINT[c.kind]} />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-muted">Command prompt / instruction</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const spec = getCommandAutoFill(c.command || "ask", c.kind);
+                      set(i, {
+                        description: c.description.trim() ? c.description : spec.label.slice(0, 100),
+                        instruction: spec.defaultPrompt,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-lavender/40 bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-lavender transition hover:border-lavender hover:bg-primary/25"
+                  >
+                    <Sparkles className="size-3" aria-hidden />Auto-fill prompt
+                  </button>
+                </div>
+                <Textarea aria-label={`Command ${i + 1} instruction`} rows={2} maxLength={1000} value={c.instruction} onChange={(e) => set(i, { instruction: e.target.value })} placeholder={KIND_HINT[c.kind]} />
+              </div>
             </li>
           ))}
         </ul>
@@ -515,7 +606,7 @@ function CommandsEditor({ form, patch, imageModels = [] }: { form: AgentForm; pa
         <Button variant="subtle" size="sm" disabled={form.commands.length >= 15} onClick={() => add({ command: "", description: "", kind: "chat", instruction: "" })}><Plus className="size-4" aria-hidden />Add command</Button>
         {missing.map((p) => <Button key={p.command} variant="outline" size="sm" disabled={form.commands.length >= 15} onClick={() => add(p)}>+ /{p.command}</Button>)}
       </div>
-      {form.commands.some((c) => c.kind === "image") && !form.imageModelSlug && <p className="text-xs text-muted">Image commands will use FLUX.1 Schnell automatically (or choose another model in step 3).</p>}
+      {form.commands.some((c) => c.kind === "image") && !form.imageModelSlug && <p className="text-xs text-muted">Image commands will use FLUX.1 Kontext (for reference photos) &amp; FLUX 3 Image Klein automatically (or choose another model in step 3).</p>}
     </section>
   );
 }
@@ -655,7 +746,7 @@ export function StepReview({
         ))}
       </ul>
       <dl className="grid grid-cols-2 gap-2.5 text-sm">
-        {[["Category", form.category], ["Language", form.language], ["Memory", form.memoryTurns ? `${form.memoryTurns} exchanges` : "Off"], ["Knowledge sources", String(knowledgeCount)], ["Commands", form.commands.length ? form.commands.map((c) => `/${c.command}`).join(" ") : "None"], ["Image model", form.imageModelSlug ?? "Auto (FLUX.1 Schnell)"]].map(([k, v]) => (
+        {[["Category", form.category], ["Language", form.language], ["Memory", form.memoryTurns ? `${form.memoryTurns} exchanges` : "Off"], ["Knowledge sources", String(knowledgeCount)], ["Commands", form.commands.length ? form.commands.map((c) => `/${c.command}`).join(" ") : "None"], ["Image model", form.imageModelSlug ?? "Auto (FLUX.1 Kontext / FLUX 3)"]].map(([k, v]) => (
           <div key={k} className="rounded-xl border border-border bg-surface-2/60 p-3"><dt className="text-xs text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>
         ))}
       </dl>

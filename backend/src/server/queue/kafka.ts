@@ -7,6 +7,7 @@ export type KafkaTopicKey =
   | "telegram.updates"
   | "telegram.outbound"
   | "workflows.execute"
+  | "knowledge.process"
   | "audit.events"
   | "notifications.dispatch";
 

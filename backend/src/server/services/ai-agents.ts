@@ -6,7 +6,8 @@ import type { createAiAgentInput, knowledgeInput, testInput, updateAiAgentInput 
 import { requireWrite, type AuthContext } from "@backend/server/auth/context";
 import { buildCitationSources, buildSystemPrompt, parseCommands, parseTools, type AgentCommand, type AgentConfig, type AgentTools, type KnowledgeItem } from "@backend/server/ai/agent";
 import type { CitationSource } from "@backend/server/ai/citations";
-import { canPowerAgent } from "@backend/server/ai/model-catalog";
+import { canPowerAgent, type ModelSource } from "@backend/server/ai/model-catalog";
+import { aspectForCommand, defaultTemplateForCommand, isDesignCommandName } from "@backend/server/ai/design-prompts";
 import { commandTask, imagePrompt, parseCommandText, usageText } from "@backend/server/ai/commands";
 import { chat, generateImage, rateLimit, type ChatMessage } from "@backend/server/ai/provider";
 import { withUsageScope } from "@backend/server/ai/usage";
@@ -31,6 +32,7 @@ export interface AiAgentDto {
   username: string;
   description: string;
   avatarPath: string | null;
+  referenceImagePath: string | null;
   language: string;
   category: string;
   modelSlug: string | null;
@@ -56,14 +58,17 @@ export interface KnowledgeDto { id: string; title: string; content: string; crea
 export type CreateAiAgentInput = z.infer<typeof createAiAgentInput>;
 export type UpdateAiAgentInput = z.infer<typeof updateAiAgentInput>;
 
-const COLUMNS =
+const AGENT_REF_BUCKET = "agent-references";
+const MAX_REF_BYTES = 5 * 1024 * 1024;
+const COLUMNS_BASE =
   "id, name, username, description, avatar_path, language, category, instructions, welcome_message, fallback_message, temperature, max_tokens, memory_turns, tools, bot_id, status, created_at, updated_at, ai_models!ai_agents_model_id_fkey(slug, name, source, api_model_id, model_type, is_thinking, is_active, fallback_model_slug, endpoint_path), commands, image_model:ai_models!ai_agents_image_model_id_fkey(slug, name, source, api_model_id, model_type, is_thinking, is_active, fallback_model_slug, endpoint_path)";
+const COLUMNS = `reference_image_path, ${COLUMNS_BASE}`;
 
 type Row = Record<string, unknown>;
 type ModelJoin = {
   slug: string;
   name: string;
-  source: "nvidia" | "vercel";
+  source: ModelSource;
   api_model_id: string;
   model_type: string;
   is_thinking: boolean;
@@ -82,6 +87,7 @@ export function toAgentDto(r: Row): AiAgentDto {
     username: r.username as string,
     description: r.description as string,
     avatarPath: (r.avatar_path as string | null) ?? null,
+    referenceImagePath: (r.reference_image_path as string | null) ?? null,
     language: r.language as string,
     category: r.category as string,
     modelSlug: model?.slug ?? null,
@@ -112,6 +118,7 @@ export function toAgentConfig(r: Row, workspaceId: string): AgentConfig {
     id: dto.id, workspaceId, name: dto.name, description: dto.description, category: dto.category, language: dto.language,
     instructions: dto.instructions, welcomeMessage: dto.welcomeMessage, fallbackMessage: dto.fallbackMessage, temperature: dto.temperature,
     maxTokens: dto.maxTokens, memoryTurns: dto.memoryTurns, tools: dto.tools,
+    referenceImagePath: dto.referenceImagePath,
     model: model
       ? {
           slug: model.slug,
@@ -138,15 +145,100 @@ export function toAgentConfig(r: Row, workspaceId: string): AgentConfig {
 }
 
 export const AGENT_COLUMNS = COLUMNS;
+export const AGENT_COLUMNS_LEGACY = COLUMNS_BASE;
+
+/** Downloads the agent's saved default reference photo from private Supabase Storage as a data URI (or null). */
+export async function loadAgentReferenceDataUri(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null;
+  try {
+    const dl = await createAdminClient().storage.from(AGENT_REF_BUCKET).download(path);
+    if (dl.error || !dl.data) return null;
+    const bytes = new Uint8Array(await dl.data.arrayBuffer());
+    if (!bytes.length || bytes.length > MAX_REF_BYTES) return null;
+    const mime =
+      bytes[0] === 0x89 && bytes[1] === 0x50
+        ? "image/png"
+        : bytes[0] === 0x52 && bytes[1] === 0x49
+          ? "image/webp"
+          : "image/jpeg";
+    return `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+/** Returns a short-lived signed preview URL for the agent's default reference photo, if one is uploaded. */
+export async function getAgentReferenceImageUrl(ctx: AuthContext, agentId: string): Promise<{ url: string | null; path: string | null }> {
+  const row = await loadRow(ctx, agentId);
+  const path = (row.reference_image_path as string | null) ?? null;
+  if (!path) return { url: null, path: null };
+  const { data } = await createAdminClient().storage.from(AGENT_REF_BUCKET).createSignedUrl(path, 3600);
+  return { url: data?.signedUrl ?? null, path };
+}
+
+/** Uploads or replaces the agent's default reference photo (face / channel logo) in private Supabase Storage. */
+export async function uploadAgentReferenceImage(
+  ctx: AuthContext,
+  agentId: string,
+  file: File,
+): Promise<{ path: string; url: string | null }> {
+  requireWrite(ctx);
+  const existing = await loadRow(ctx, agentId);
+  const mime = file.type.toLowerCase();
+  if (!["image/png", "image/jpeg", "image/webp"].includes(mime)) {
+    throw Errors.invalid("Upload a PNG, JPG, or WebP reference photo.");
+  }
+  if (file.size <= 0 || file.size > MAX_REF_BYTES) {
+    throw Errors.invalid("Reference photo must be under 5 MB.");
+  }
+  const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+  const path = `${ctx.workspaceId}/${agentId}/ref-${Date.now()}.${ext}`;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const admin = createAdminClient();
+  const up = await admin.storage.from(AGENT_REF_BUCKET).upload(path, bytes, { contentType: mime, upsert: true });
+  if (up.error) throw new Error("Failed to store reference photo");
+
+  const { error } = await admin.from("ai_agents").update({ reference_image_path: path }).eq("id", agentId).eq("workspace_id", ctx.workspaceId);
+  if (error) {
+    await admin.storage.from(AGENT_REF_BUCKET).remove([path]).catch(() => undefined);
+    throw new Error("Failed to save reference photo on agent");
+  }
+  const prev = existing.reference_image_path as string | null;
+  if (prev && prev !== path) {
+    await admin.storage.from(AGENT_REF_BUCKET).remove([prev]).catch(() => undefined);
+  }
+  const { data: signed } = await admin.storage.from(AGENT_REF_BUCKET).createSignedUrl(path, 3600);
+  return { path, url: signed?.signedUrl ?? null };
+}
+
+/** Removes the agent's default reference photo from storage and clears `reference_image_path`. */
+export async function removeAgentReferenceImage(ctx: AuthContext, agentId: string): Promise<void> {
+  requireWrite(ctx);
+  const existing = await loadRow(ctx, agentId);
+  const prev = existing.reference_image_path as string | null;
+  const admin = createAdminClient();
+  await admin.from("ai_agents").update({ reference_image_path: null }).eq("id", agentId).eq("workspace_id", ctx.workspaceId);
+  if (prev) await admin.storage.from(AGENT_REF_BUCKET).remove([prev]).catch(() => undefined);
+}
 
 export async function listAiAgents(ctx: AuthContext): Promise<AiAgentDto[]> {
-  const { data, error } = await ctx.supabase.from("ai_agents").select(COLUMNS).eq("workspace_id", ctx.workspaceId).order("updated_at", { ascending: false }).limit(100);
+  let { data, error } = await ctx.supabase.from("ai_agents").select(COLUMNS).eq("workspace_id", ctx.workspaceId).order("updated_at", { ascending: false }).limit(100);
+  if (error?.code === "42703") {
+    const legacy = await ctx.supabase.from("ai_agents").select(COLUMNS_BASE).eq("workspace_id", ctx.workspaceId).order("updated_at", { ascending: false }).limit(100);
+    data = legacy.data as typeof data;
+    error = legacy.error;
+  }
   if (error) throw new Error("Failed to list AI agents");
   return (data ?? []).map(toAgentDto);
 }
 
 async function loadRow(ctx: AuthContext, id: string): Promise<Row> {
-  const { data, error } = await ctx.supabase.from("ai_agents").select(COLUMNS).eq("id", id).eq("workspace_id", ctx.workspaceId).maybeSingle();
+  let { data, error } = await ctx.supabase.from("ai_agents").select(COLUMNS).eq("id", id).eq("workspace_id", ctx.workspaceId).maybeSingle();
+  if (error?.code === "42703") {
+    const legacy = await ctx.supabase.from("ai_agents").select(COLUMNS_BASE).eq("id", id).eq("workspace_id", ctx.workspaceId).maybeSingle();
+    data = legacy.data as typeof data;
+    error = legacy.error;
+  }
   if (error) throw new Error("Failed to load the AI agent");
   if (!data) throw Errors.notFound("AI agent");
   return data;
@@ -427,6 +519,14 @@ export async function syncTelegramCommands(workspaceId: string, botId: string, c
   }
   if (!existingNames.has("search") && tools?.webSearch !== false) {
     extras.push({ command: "search", description: "Search the web with details, images & videos" });
+  }
+  if (commands.some((c) => c.kind === "image")) {
+    if (!existingNames.has("thumbnail")) {
+      extras.push({ command: "thumbnail", description: "Create a 16:9 thumbnail (send photo or guided mode)" });
+    }
+    if (!existingNames.has("remix")) {
+      extras.push({ command: "remix", description: "Tweak or swap photo on your last generated design" });
+    }
   }
   const base = [
     { command: "start", description: "Start the conversation" },
@@ -715,13 +815,26 @@ async function testAiAgentInner(
       ms: Date.now() - started,
     };
   }
-  if (custom?.kind === "image" || (!custom && cmd === "imagine")) {
-    if (!commandInput) return { reply: `Usage: /${custom?.command ?? "imagine"} <what to draw>` };
-    const imageModel = config.imageModel ?? (await getDbDefaultImageModel());
+  if (custom?.kind === "image" || (!custom && (cmd === "imagine" || isDesignCommandName(cmd)))) {
+    const cmdName = custom?.command ?? cmd ?? "imagine";
+    if (!commandInput) return { reply: `Usage: /${cmdName} <what to create> (on Telegram you can also send /${cmdName} alone for guided mode with a reference photo)` };
+    const defaultRef = isDesignCommandName(cmdName) ? await loadAgentReferenceDataUri(config.referenceImagePath) : null;
+    const refs = defaultRef ? [defaultRef] : [];
+    const imageModel =
+      refs.length > 0
+        ? (config.imageModel?.slug === "flux-1-kontext-dev" || config.imageModel?.source === "google" || config.imageModel?.source === "openai"
+            ? config.imageModel
+            : await getDbDefaultImageModel(undefined, { requireReferenceImage: true, workspaceId: ctx.workspaceId }))
+        : (config.imageModel ?? (await getDbDefaultImageModel()));
     if (!imageModel) throw Errors.invalid("No active image generation model is configured in the catalog.");
     rateLimit(`agent-image:${ctx.userId}`, 8, 60_000);
-    const prompt = custom ? imagePrompt(custom, commandInput) : commandInput.slice(0, 2000);
-    const img = await generateImage(imageModel, prompt);
+    const tpl = custom?.instruction?.trim() || (isDesignCommandName(cmdName) ? defaultTemplateForCommand(cmdName) : "");
+    const aspectRatio = aspectForCommand(cmdName, commandInput);
+    const img = await generateImage(imageModel, refs.length ? commandInput : (tpl ? imagePrompt({ instruction: tpl }, commandInput) : commandInput.slice(0, 2000)), {
+      referenceImages: refs,
+      aspectRatio,
+      promptTemplate: tpl || undefined,
+    });
     return { reply: commandInput.slice(0, 200), imageBase64: img.imageBase64, ms: Date.now() - started };
   }
   const userMessage = custom ? commandInput : input.message;

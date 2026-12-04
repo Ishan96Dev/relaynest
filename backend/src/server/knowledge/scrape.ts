@@ -10,6 +10,14 @@ export interface ScrapeConfig {
   samePathPrefix?: boolean;
   pathPrefix?: string;
   excludePatterns?: string[];
+  /**
+   * Runtime-only wall-clock budget for the whole scrape (not persisted from the UI). When it runs out, the pages scraped
+   * so far are indexed instead of the document hanging forever, which is what happens on Cloudflare Workers where
+   * background work started from a request is killed ~30 s after the response is sent.
+   */
+  timeBudgetMs?: number;
+  /** Runtime-only number of pages fetched in parallel (1-6). */
+  concurrency?: number;
 }
 
 export type ScrapeLogLevel = "info" | "success" | "warn" | "error";
@@ -54,8 +62,73 @@ const MAX_SITEMAP_BYTES = 8 * 1024 * 1024;
 const MAX_REDIRECT_HOPS = 8;
 const MAX_PAGES_HARD_CAP = 50;
 const PER_PAGE_TEXT_CAP = 60_000;
-const REQUEST_TIMEOUT_MS = 18_000;
+const REQUEST_TIMEOUT_MS = 14_000;
 const READER_TIMEOUT_MS = 25_000;
+const MIN_STEP_TIMEOUT_MS = 2_000;
+/** Default wall-clock budget when the caller does not pass one. */
+export const DEFAULT_SCRAPE_BUDGET_MS = 100_000;
+const DEFAULT_CONCURRENCY = 4;
+/** After this many consecutive blocked direct fetches on a host, go straight to the managed readers for that host. */
+const DIRECT_FAILURE_LIMIT = 1;
+
+/**
+ * Raised when the scrape's time budget is exhausted so callers can index what was collected so far.
+ * Deliberately a plain Error: extract.ts re-exports from this module, so extending KnowledgeError at load time would be a cycle.
+ */
+export class ScrapeBudgetError extends Error {
+  constructor() {
+    super("Time budget reached before this page could be fetched.");
+    this.name = "ScrapeBudgetError";
+  }
+}
+
+/** Per-scrape memory of which hosts block our datacenter IP, so we stop wasting time on doomed direct attempts. */
+export interface HostState {
+  directFailures: Map<string, number>;
+  announced: Set<string>;
+}
+
+export function newHostState(): HostState {
+  return { directFailures: new Map(), announced: new Set() };
+}
+
+export interface FetchPageOptions {
+  deadlineAt?: number;
+  hostState?: HostState;
+}
+
+function remainingMs(deadlineAt?: number): number {
+  return deadlineAt ? deadlineAt - Date.now() : Number.POSITIVE_INFINITY;
+}
+
+function clampTimeout(ms: number, deadlineAt?: number): number {
+  return Math.max(MIN_STEP_TIMEOUT_MS, Math.min(ms, remainingMs(deadlineAt)));
+}
+
+/**
+ * Runs `worker` over `items` with bounded parallelism. With `sequentialFirst` the first item runs alone so per-host
+ * learning (blocked-host detection, cookies) from it benefits the parallel remainder.
+ */
+async function runPool<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>,
+  opts: { sequentialFirst?: boolean } = {},
+): Promise<void> {
+  if (!items.length) return;
+  let next = 0;
+  if (opts.sequentialFirst) {
+    next = 1;
+    await worker(items[0]!, 0);
+  }
+  const lanes = Array.from({ length: Math.max(1, Math.min(concurrency, items.length - next)) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      await worker(items[i]!, i);
+    }
+  });
+  await Promise.all(lanes);
+}
 
 const BROWSER_HEADERS: Record<string, string> = {
   "user-agent":
@@ -317,7 +390,7 @@ async function directFetch(
   return { res, finalUrl: url };
 }
 
-async function fetchViaFirecrawl(url: string): Promise<ScrapedPage | null> {
+async function fetchViaFirecrawl(url: string, timeoutMs = READER_TIMEOUT_MS): Promise<ScrapedPage | null> {
   const apiKey = process.env.FIRECRAWL_API_KEY?.trim();
   if (!apiKey) return null;
   try {
@@ -328,7 +401,7 @@ async function fetchViaFirecrawl(url: string): Promise<ScrapedPage | null> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ url, formats: ["markdown", "links"], onlyMainContent: false }),
-      signal: AbortSignal.timeout(READER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as {
@@ -357,7 +430,7 @@ async function fetchViaFirecrawl(url: string): Promise<ScrapedPage | null> {
   }
 }
 
-async function fetchViaJina(url: string): Promise<ScrapedPage | null> {
+async function fetchViaJina(url: string, timeoutMs = READER_TIMEOUT_MS): Promise<ScrapedPage | null> {
   const apiKey = process.env.JINA_API_KEY?.trim();
   try {
     const headers: Record<string, string> = {
@@ -367,7 +440,7 @@ async function fetchViaJina(url: string): Promise<ScrapedPage | null> {
     if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
     const res = await fetch(`https://r.jina.ai/${url}`, {
       headers,
-      signal: AbortSignal.timeout(READER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as {
@@ -388,7 +461,7 @@ async function fetchViaJina(url: string): Promise<ScrapedPage | null> {
   }
 }
 
-async function fetchViaTinyFish(url: string): Promise<ScrapedPage | null> {
+async function fetchViaTinyFish(url: string, timeoutMs = READER_TIMEOUT_MS): Promise<ScrapedPage | null> {
   const apiKey = process.env.TINYFISH_API_KEY?.trim();
   if (!apiKey) return null;
   try {
@@ -399,7 +472,7 @@ async function fetchViaTinyFish(url: string): Promise<ScrapedPage | null> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ urls: [url] }),
-      signal: AbortSignal.timeout(READER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as {
@@ -433,15 +506,32 @@ export async function fetchSinglePage(
   rawUrl: string,
   cookies?: Map<string, string>,
   onLog?: (e: ScrapeLogEvent) => void | Promise<void>,
+  opts: FetchPageOptions = {},
 ): Promise<ScrapedPage> {
   const url = normalizePublicUrl(rawUrl);
   const jar = cookies ?? new Map<string, string>();
+  const { deadlineAt, hostState } = opts;
+  const host = registrableHost(url.hostname);
   let directError: string | null = null;
   let directStatus: number | null = null;
   let directResult: ScrapedPage | null = null;
 
+  if (remainingMs(deadlineAt) < MIN_STEP_TIMEOUT_MS) throw new ScrapeBudgetError();
+
+  // This host already rejected our IP repeatedly in this scrape: skip straight to the managed readers.
+  const skipDirect = (hostState?.directFailures.get(host) ?? 0) >= DIRECT_FAILURE_LIMIT;
+  if (skipDirect && hostState && !hostState.announced.has(host)) {
+    hostState.announced.add(host);
+    await onLog?.({
+      level: "info",
+      stage: "fallback",
+      message: `${host} keeps rejecting direct requests from our servers; fetching its pages through the managed web reader instead.`,
+      url: url.toString(),
+    });
+  }
+
   const tryDirect = async (via: "direct" | "direct-warmup", referer?: string): Promise<ScrapedPage | null> => {
-    const { res, finalUrl } = await directFetch(url, { cookies: jar, referer });
+    const { res, finalUrl } = await directFetch(url, { cookies: jar, referer, timeoutMs: clampTimeout(REQUEST_TIMEOUT_MS, deadlineAt) });
     directStatus = res.status;
     if (!res.ok) {
       directError = `HTTP ${res.status}`;
@@ -493,15 +583,19 @@ export async function fetchSinglePage(
     };
   };
 
-  try {
-    directResult = await tryDirect("direct");
-  } catch (e) {
-    if (e instanceof KnowledgeError) throw e;
-    directError = e instanceof Error ? e.message : "Network connection failed";
+  if (!skipDirect) {
+    try {
+      directResult = await tryDirect("direct");
+    } catch (e) {
+      if (e instanceof KnowledgeError) throw e;
+      directError = e instanceof Error ? e.message : "Network connection failed";
+    }
+  } else {
+    directError = "direct fetch skipped for blocked host";
   }
 
   // If a subpage failed with Akamai/CDN status (403/520/stream error), warm up the origin root once to get session cookies.
-  if (!directResult && (directStatus === null || RETRYABLE_STATUSES.has(directStatus))) {
+  if (!skipDirect && !directResult && remainingMs(deadlineAt) > 6_000 && (directStatus === null || RETRYABLE_STATUSES.has(directStatus))) {
     try {
       await onLog?.({
         level: "warn",
@@ -511,7 +605,7 @@ export async function fetchSinglePage(
       });
       if (url.pathname !== "/") {
         const rootUrl = new URL("/", url.origin);
-        await directFetch(rootUrl, { cookies: jar, timeoutMs: 10_000 }).catch(() => undefined);
+        await directFetch(rootUrl, { cookies: jar, timeoutMs: clampTimeout(8_000, deadlineAt) }).catch(() => undefined);
       } else {
         await new Promise((r) => setTimeout(r, 450));
       }
@@ -524,7 +618,13 @@ export async function fetchSinglePage(
 
   // If direct HTML succeeded with substantial readable content, return immediately!
   if (directResult && directResult.text.trim().length >= 120) {
+    hostState?.directFailures.delete(host);
     return directResult;
+  }
+
+  // Remember hosts that block us (not thin SPA shells) so the rest of this scrape does not repeat the doomed attempts.
+  if (hostState && !skipDirect && !directResult && (directStatus === null || RETRYABLE_STATUSES.has(directStatus))) {
+    hostState.directFailures.set(host, (hostState.directFailures.get(host) ?? 0) + 1);
   }
 
   // Fallback to configured web readers if direct fetch was blocked (e.g. CF Workers edge IP -> Akamai 403/520) or JS-only SPA shell.
@@ -539,14 +639,15 @@ export async function fetchSinglePage(
     url: url.toString(),
   });
 
-  const readers: Array<{ name: string; fn: (u: string) => Promise<ScrapedPage | null> }> = [
+  const readers: Array<{ name: string; fn: (u: string, timeoutMs?: number) => Promise<ScrapedPage | null> }> = [
     { name: "Firecrawl", fn: fetchViaFirecrawl },
     { name: "Jina Reader", fn: fetchViaJina },
     { name: "TinyFish", fn: fetchViaTinyFish },
   ];
 
   for (const reader of readers) {
-    const fallback = await reader.fn(url.toString());
+    if (remainingMs(deadlineAt) < MIN_STEP_TIMEOUT_MS) throw new ScrapeBudgetError();
+    const fallback = await reader.fn(url.toString(), clampTimeout(READER_TIMEOUT_MS, deadlineAt));
     if (fallback && fallback.text.trim().length >= 40) {
       await onLog?.({
         level: "success",
@@ -555,6 +656,16 @@ export async function fetchSinglePage(
         url: url.toString(),
       });
       return fallback;
+    }
+  }
+
+  // Readers all failed for a host we had written off: give a direct fetch one last chance before giving up.
+  if (skipDirect && !directResult && remainingMs(deadlineAt) > 4_000) {
+    try {
+      directResult = await tryDirect("direct");
+    } catch (e) {
+      if (e instanceof KnowledgeError) throw e;
+      directError = e instanceof Error ? e.message : directError;
     }
   }
 
@@ -581,7 +692,7 @@ async function fetchTextResource(url: URL, cookies: Map<string, string>): Promis
     const { res, finalUrl } = await directFetch(url, {
       cookies,
       accept: "application/xml,text/xml,text/plain;q=0.9,*/*;q=0.8",
-      timeoutMs: 14_000,
+      timeoutMs: 9_000,
     });
     if (!res.ok) return null;
     const raw = await readBodyLimited(res, MAX_SITEMAP_BYTES);
@@ -781,12 +892,31 @@ export async function scrapeWebsite(
   const maxPages = Math.min(MAX_PAGES_HARD_CAP, Math.max(1, config.maxPages ?? (mode === "single" ? 1 : 15)));
   const maxDepth = Math.min(3, Math.max(1, config.maxDepth ?? 2));
   const excludePatterns = (config.excludePatterns ?? []).map((p) => p.trim()).filter(Boolean);
+  const budgetMs = Math.max(8_000, config.timeBudgetMs ?? DEFAULT_SCRAPE_BUDGET_MS);
+  const deadlineAt = Date.now() + budgetMs;
+  const concurrency = Math.min(6, Math.max(1, Math.round(config.concurrency ?? DEFAULT_CONCURRENCY)));
+  const hostState = newHostState();
+  const pageOpts: FetchPageOptions = { deadlineAt, hostState };
+
+  const logBudgetStop = async (kept: number, planned: number) => {
+    await callbacks?.onLog?.({
+      level: "warn",
+      stage: "scrape",
+      message: `Time budget (${Math.round(budgetMs / 1000)}s) reached after ${kept} of ${planned} page(s). Indexing what was collected so you are not left waiting - use Retry to fetch more.`,
+    });
+  };
 
   // ---- Mode 1: Single Page ----
   if (mode === "single") {
     await callbacks?.onProgress?.({ stage: "scraping", pagesTotal: 1, pagesScraped: 0, pagesFailed: 0 });
     await callbacks?.onLog?.({ level: "info", stage: "fetch", message: `Fetching page ${seed.toString()}...`, url: seed.toString() });
-    const page = await fetchSinglePage(seed.toString(), cookies, callbacks?.onLog);
+    let page: ScrapedPage;
+    try {
+      page = await fetchSinglePage(seed.toString(), cookies, callbacks?.onLog, pageOpts);
+    } catch (e) {
+      if (e instanceof ScrapeBudgetError) throw new KnowledgeError("The site was too slow to respond. Try again in a moment.");
+      throw e;
+    }
     await callbacks?.onProgress?.({ stage: "scraping", pagesTotal: 1, pagesScraped: 1, pagesFailed: 0 });
     await callbacks?.onLog?.({
       level: "success",
@@ -809,67 +939,96 @@ export async function scrapeWebsite(
         message: "No sitemap URLs matched; falling back to subpage discovery from the starting page.",
         url: seed.toString(),
       });
-      return scrapeWebsite(rawUrl, "subpages", { ...config, maxPages, maxDepth: 1 }, callbacks);
+      return scrapeWebsite(
+        rawUrl,
+        "subpages",
+        { ...config, maxPages, maxDepth: 1, timeBudgetMs: Math.max(8_000, remainingMs(deadlineAt)) },
+        callbacks,
+      );
     }
 
     await callbacks?.onLog?.({
       level: "info",
       stage: "scrape",
-      message: `Starting sitemap scrape of ${urls.length} page(s)...`,
+      message: `Starting sitemap scrape of ${urls.length} page(s) (${concurrency} at a time)...`,
     });
     await callbacks?.onProgress?.({ stage: "scraping", pagesTotal: urls.length, pagesScraped: 0, pagesFailed: 0 });
 
-    const pages: ScrapedPage[] = [];
+    const results: Array<ScrapedPage | null> = urls.map(() => null);
+    let scraped = 0;
     let failedCount = 0;
     let totalChars = 0;
+    let stop: "cap" | "budget" | null = null;
 
-    for (let i = 0; i < urls.length; i++) {
-      const target = urls[i]!;
-      await callbacks?.onLog?.({
-        level: "info",
-        stage: "scrape",
-        message: `[${i + 1}/${urls.length}] Scraping ${target}`,
-        url: target,
-      });
-      try {
-        const page = await fetchSinglePage(target, cookies, callbacks?.onLog);
-        const trimmed = page.text.slice(0, PER_PAGE_TEXT_CAP);
-        pages.push({ ...page, text: trimmed });
-        totalChars += trimmed.length;
+    await runPool(
+      urls,
+      concurrency,
+      async (target, i) => {
+        if (stop) return;
+        if (remainingMs(deadlineAt) < MIN_STEP_TIMEOUT_MS) {
+          stop ??= "budget";
+          return;
+        }
         await callbacks?.onLog?.({
-          level: "success",
+          level: "info",
           stage: "scrape",
-          message: `[${i + 1}/${urls.length}] OK: "${page.title}" (${trimmed.length.toLocaleString()} chars via ${page.via})`,
-          url: page.url,
-        });
-      } catch (e) {
-        failedCount++;
-        const msg = e instanceof Error ? e.message : "Failed to fetch page";
-        await callbacks?.onLog?.({
-          level: "warn",
-          stage: "scrape",
-          message: `[${i + 1}/${urls.length}] Skipped: ${msg}`,
+          message: `[${i + 1}/${urls.length}] Scraping ${target}`,
           url: target,
         });
-      }
-      await callbacks?.onProgress?.({
-        stage: "scraping",
-        pagesTotal: urls.length,
-        pagesScraped: pages.length,
-        pagesFailed: failedCount,
-      });
-      if (totalChars >= MAX_TEXT_CHARS) {
-        await callbacks?.onLog?.({
-          level: "warn",
-          stage: "scrape",
-          message: `Reached ${(MAX_TEXT_CHARS / 1000).toFixed(0)}k character content cap; proceeding to indexing with ${pages.length} page(s).`,
+        try {
+          const page = await fetchSinglePage(target, cookies, callbacks?.onLog, pageOpts);
+          const trimmed = page.text.slice(0, PER_PAGE_TEXT_CAP);
+          results[i] = { ...page, text: trimmed };
+          scraped++;
+          totalChars += trimmed.length;
+          await callbacks?.onLog?.({
+            level: "success",
+            stage: "scrape",
+            message: `[${i + 1}/${urls.length}] OK: "${page.title}" (${trimmed.length.toLocaleString()} chars via ${page.via})`,
+            url: page.url,
+          });
+          if (totalChars >= MAX_TEXT_CHARS) stop ??= "cap";
+        } catch (e) {
+          if (e instanceof ScrapeBudgetError) {
+            stop ??= "budget";
+            return;
+          }
+          failedCount++;
+          const msg = e instanceof Error ? e.message : "Failed to fetch page";
+          await callbacks?.onLog?.({
+            level: "warn",
+            stage: "scrape",
+            message: `[${i + 1}/${urls.length}] Skipped: ${msg}`,
+            url: target,
+          });
+        }
+        await callbacks?.onProgress?.({
+          stage: "scraping",
+          pagesTotal: urls.length,
+          pagesScraped: scraped,
+          pagesFailed: failedCount,
         });
-        break;
-      }
+      },
+      { sequentialFirst: true },
+    );
+
+    const pages = results.filter((p): p is ScrapedPage => p !== null);
+    if (stop === "cap") {
+      await callbacks?.onLog?.({
+        level: "warn",
+        stage: "scrape",
+        message: `Reached ${(MAX_TEXT_CHARS / 1000).toFixed(0)}k character content cap; proceeding to indexing with ${pages.length} page(s).`,
+      });
+    } else if (stop === "budget" && pages.length) {
+      await logBudgetStop(pages.length, urls.length);
     }
 
     if (!pages.length) {
-      throw new KnowledgeError("None of the sitemap pages could be scraped.");
+      throw new KnowledgeError(
+        stop === "budget"
+          ? "The site was too slow to scrape within the time limit. Try again, or use a single page."
+          : "None of the sitemap pages could be scraped.",
+      );
     }
     const baseTitle = `${seed.hostname} (Sitemap · ${pages.length} ${pages.length === 1 ? "page" : "pages"})`;
     return { title: baseTitle, pages, totalDiscovered: urls.length, failedCount };
@@ -890,27 +1049,69 @@ export async function scrapeWebsite(
   const pages: ScrapedPage[] = [];
   let failedCount = 0;
   let totalChars = 0;
+  let budgetHit = false;
 
   await callbacks?.onLog?.({
     level: "info",
     stage: "crawl",
-    message: `Starting subpages crawl from ${seedCanon} (max ${maxPages} pages, depth ${maxDepth}${effectivePrefix ? `, path "${effectivePrefix}"` : ""}).`,
+    message: `Starting subpages crawl from ${seedCanon} (max ${maxPages} pages, depth ${maxDepth}${effectivePrefix ? `, path "${effectivePrefix}"` : ""}, ${concurrency} at a time).`,
     url: seedCanon,
   });
   await callbacks?.onProgress?.({ stage: "scraping", pagesTotal: 1, pagesScraped: 0, pagesFailed: 0 });
 
-  while (queue.length > 0 && pages.length + failedCount < maxPages) {
-    const current = queue.shift()!;
-    const plannedTotal = Math.min(maxPages, pages.length + failedCount + queue.length + 1);
-    await callbacks?.onLog?.({
-      level: "info",
-      stage: "crawl",
-      message: `[Depth ${current.depth} · ${pages.length + failedCount + 1}/${plannedTotal}] Scraping ${current.url}`,
-      url: current.url,
-    });
+  type CrawlOutcome =
+    | { ok: true; current: { url: string; depth: number }; page: ScrapedPage }
+    | { ok: false; current: { url: string; depth: number }; error: string; budget: boolean };
 
-    try {
-      const page = await fetchSinglePage(current.url, cookies, callbacks?.onLog);
+  while (queue.length > 0 && pages.length + failedCount < maxPages) {
+    if (remainingMs(deadlineAt) < MIN_STEP_TIMEOUT_MS) {
+      budgetHit = true;
+      break;
+    }
+    // The seed page runs alone so blocked-host detection and cookies help the parallel remainder.
+    const room = maxPages - pages.length - failedCount;
+    const take = pages.length + failedCount === 0 ? 1 : Math.min(concurrency, room);
+    const batch = queue.splice(0, take);
+
+    const outcomes: CrawlOutcome[] = await Promise.all(
+      batch.map(async (current, idx): Promise<CrawlOutcome> => {
+        const plannedTotal = Math.min(maxPages, pages.length + failedCount + queue.length + batch.length);
+        await callbacks?.onLog?.({
+          level: "info",
+          stage: "crawl",
+          message: `[Depth ${current.depth} · ${pages.length + failedCount + idx + 1}/${plannedTotal}] Scraping ${current.url}`,
+          url: current.url,
+        });
+        try {
+          const page = await fetchSinglePage(current.url, cookies, callbacks?.onLog, pageOpts);
+          return { ok: true, current, page };
+        } catch (e) {
+          return {
+            ok: false,
+            current,
+            error: e instanceof Error ? e.message : "Failed to fetch page",
+            budget: e instanceof ScrapeBudgetError,
+          };
+        }
+      }),
+    );
+
+    for (const outcome of outcomes) {
+      if (!outcome.ok) {
+        if (outcome.budget) {
+          budgetHit = true;
+          continue;
+        }
+        failedCount++;
+        await callbacks?.onLog?.({
+          level: "warn",
+          stage: "crawl",
+          message: `Skipped ${outcome.current.url}: ${outcome.error}`,
+          url: outcome.current.url,
+        });
+        continue;
+      }
+      const { current, page } = outcome;
       // Track redirect host (e.g. nseindia.com -> nseindia.in) as an allowed same-site host.
       try {
         allowedHosts.add(registrableHost(new URL(page.url).hostname));
@@ -942,15 +1143,6 @@ export async function scrapeWebsite(
         message: `OK: "${page.title}" (${trimmed.length.toLocaleString()} chars via ${page.via}${queuedNow > 0 ? `, +${queuedNow} subpage(s) queued` : ""})`,
         url: page.url,
       });
-    } catch (e) {
-      failedCount++;
-      const msg = e instanceof Error ? e.message : "Failed to fetch page";
-      await callbacks?.onLog?.({
-        level: "warn",
-        stage: "crawl",
-        message: `Skipped ${current.url}: ${msg}`,
-        url: current.url,
-      });
     }
 
     const updatedTotal = Math.min(maxPages, pages.length + failedCount + queue.length);
@@ -969,10 +1161,17 @@ export async function scrapeWebsite(
       });
       break;
     }
+    if (budgetHit) break;
   }
 
+  if (budgetHit && pages.length) await logBudgetStop(pages.length, Math.min(maxPages, pages.length + failedCount + queue.length));
+
   if (!pages.length) {
-    throw new KnowledgeError("Could not scrape any content from this website.");
+    throw new KnowledgeError(
+      budgetHit
+        ? "The site was too slow to scrape within the time limit. Try again, or use a single page."
+        : "Could not scrape any content from this website.",
+    );
   }
 
   const firstTitle = pages[0]!.title;

@@ -1,4 +1,5 @@
 import { PROVIDER_CATALOG, type ModelDto } from "@backend/server/ai/model-catalog";
+import { DEFAULT_USD_TO_INR, getModelPriceRate, usdToInr } from "@backend/server/ai/pricing";
 
 /** 262144 -> "256K", 1000000 -> "1M", 32000 -> "32K". Binary sizes (8192, 262144) read as the K/M the vendors quote. */
 export function formatTokens(n: number | null): string {
@@ -17,7 +18,7 @@ export function formatDate(iso: string | null): string {
 export const listModalities = (m: string[]) => m.join(", ");
 export const joinModalities = (m: string[]) => m.join(" \u2022 ");
 
-export type FilterId = "all" | "free" | "open" | "thinking" | "reasoning" | "coding" | "chat" | "embeddings" | "image" | "multimodal";
+export type FilterId = "all" | "free" | "open" | "thinking" | "reasoning" | "coding" | "chat" | "ocr" | "embeddings" | "image" | "multimodal";
 
 export const FILTERS: { id: FilterId; label: string }[] = [
   { id: "all", label: "All Models" },
@@ -27,6 +28,7 @@ export const FILTERS: { id: FilterId; label: string }[] = [
   { id: "reasoning", label: "Reasoning" },
   { id: "coding", label: "Coding" },
   { id: "chat", label: "Chat" },
+  { id: "ocr", label: "OCR & Vision" },
   { id: "embeddings", label: "Embeddings" },
   { id: "image", label: "Image Generation" },
   { id: "multimodal", label: "Multimodal" },
@@ -41,10 +43,24 @@ export function matchesFilter(m: ModelDto, f: FilterId): boolean {
     case "reasoning": return m.capabilities.includes("Reasoning");
     case "coding": return m.capabilities.includes("Coding");
     case "chat": return m.capabilities.includes("Chat");
+    case "ocr": return m.modelType !== "image_generation" && (m.capabilities.includes("OCR") || m.capabilities.includes("Vision") || m.inputModalities.includes("Image"));
     case "embeddings": return m.modelType === "embedding";
     case "image": return m.modelType === "image_generation";
     case "multimodal": return m.inputModalities.length > 1;
   }
+}
+
+/** Human-readable USD + INR pricing hint for paid BYOK models (null for free models). */
+export function formatModelPriceHint(m: Pick<ModelDto, "slug" | "apiModelId" | "modelType">, usdToInrRate = DEFAULT_USD_TO_INR): string | null {
+  const rate = getModelPriceRate(m.slug, m.apiModelId);
+  if (!rate || !rate.isPaid) return null;
+  if (m.modelType === "image_generation" && typeof rate.perImageUsd === "number") {
+    const inr = usdToInr(rate.perImageUsd, usdToInrRate);
+    return `$${rate.perImageUsd.toFixed(3).replace(/0$/, "")}/img (~₹${inr.toFixed(2)})`;
+  }
+  const inInr = Math.round(usdToInr(rate.inputPerMTok, usdToInrRate));
+  const outInr = Math.round(usdToInr(rate.outputPerMTok, usdToInrRate));
+  return `$${rate.inputPerMTok}/$${rate.outputPerMTok} per 1M (~₹${inInr}/₹${outInr})`;
 }
 
 export function matchesQuery(m: ModelDto, q: string): boolean {
@@ -56,9 +72,25 @@ export function matchesQuery(m: ModelDto, q: string): boolean {
 
 /** Short availability label shown on cards and in the detail panel. */
 export function availabilityLabel(m: ModelDto): string {
+  if (m.requiresUserKey) {
+    if (!m.providerConfigured) return "Needs API Key";
+    if (m.providerKeyStatus === "invalid") return "Invalid API Key";
+    if (m.providerKeyStatus === "quota_exceeded") return "Quota Limit";
+    if (m.providerKeyStatus === "valid") return "Active · Verified";
+    return "Key Saved";
+  }
   if (m.isFree) return "Free Endpoint";
   if (m.isOpenSource) return "Open Source";
   return m.source === "vercel" ? "AI Gateway" : "Preview";
+}
+
+export function sourceDisplayName(source: ModelDto["source"]): string {
+  switch (source) {
+    case "nvidia": return "NVIDIA Build";
+    case "vercel": return "Vercel AI Gateway";
+    case "google": return "Google AI Studio";
+    case "openai": return "OpenAI API";
+  }
 }
 
 export type Lang = "python" | "node" | "curl";
@@ -76,6 +108,36 @@ export function apiRequest(m: ModelDto): ApiRequest {
   if (m.modelType === "embedding") {
     return { keyName, url: `${chatBase}${m.endpointPath ?? "/embeddings"}`,
       body: { model: m.apiModelId, input: "RelayNest helps teams build Telegram bots.", ...(nvidia ? { input_type: "query", truncate: "END" } : {}) } };
+  }
+  if (m.source === "google" && m.modelType === "image_generation") {
+    return {
+      keyName,
+      url: `${mediaBase}${m.endpointPath ?? `/models/${m.apiModelId}:generateContent`}`,
+      body: {
+        contents: [{ role: "user", parts: [{ text: "Create a dramatic 16:9 YouTube gaming live stream thumbnail with bold text" }] }],
+        generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "16:9" } },
+      },
+    };
+  }
+  if (m.source === "openai" && m.modelType === "image_generation") {
+    return {
+      keyName,
+      url: `${mediaBase}/images/generations`,
+      body: { model: m.apiModelId, prompt: "Create a bold 16:9 YouTube gaming live stream thumbnail", size: "1536x1024" },
+    };
+  }
+  if (m.modelType === "image_generation" && m.apiModelId.includes("kontext")) {
+    return {
+      keyName,
+      url: `${mediaBase}${m.endpointPath ?? `/genai/${m.apiModelId}`}`,
+      body: {
+        prompt: "Place the person from the photo into a dramatic 16:9 gaming live stream thumbnail",
+        image: "data:image/jpeg;base64,<BASE64_REFERENCE_PHOTO>",
+        aspect_ratio: "16:9",
+        cfg_scale: 3.5,
+        samples: 1,
+      },
+    };
   }
   if (m.modelType === "image_generation" && m.apiModelId.includes("flux")) {
     return { keyName, url: `${mediaBase}${m.endpointPath ?? `/genai/${m.apiModelId}`}`, body: { prompt: "A cat sitting on a windowsill at sunset", width: 1024, height: 1024, steps: 4 } };
@@ -98,13 +160,23 @@ export function apiRequest(m: ModelDto): ApiRequest {
 export function quickStart(m: ModelDto, lang: Lang): string {
   const { url, keyName, body } = apiRequest(m);
   const json = JSON.stringify(body, null, 2);
+  const label = sourceDisplayName(m.source);
+  // Google native :generateContent uses x-goog-api-key; Google OpenAI-compat /v1beta/openai/chat/completions uses Bearer auth.
+  const usesGoogleHeader = m.source === "google" && m.modelType === "image_generation";
   if (lang === "python") {
-    return `# ${m.name} via ${m.source === "nvidia" ? "NVIDIA Build" : "Vercel AI Gateway"}\nimport os\nimport requests\n\nresponse = requests.post(\n    "${url}",\n    headers={"Authorization": f"Bearer {os.environ['${keyName}']}"},\n    json=${json.replace(/\n/g, "\n    ")},\n)\nprint(response.json())`;
+    const authLine = usesGoogleHeader
+      ? `headers={"x-goog-api-key": os.environ['${keyName}']}`
+      : `headers={"Authorization": f"Bearer {os.environ['${keyName}']}"}`;
+    return `# ${m.name} via ${label}\nimport os\nimport requests\n\nresponse = requests.post(\n    "${url}",\n    ${authLine},\n    json=${json.replace(/\n/g, "\n    ")},\n)\nprint(response.json())`;
   }
   if (lang === "node") {
-    return `// ${m.name} via ${m.source === "nvidia" ? "NVIDIA Build" : "Vercel AI Gateway"}\nconst response = await fetch("${url}", {\n  method: "POST",\n  headers: {\n    Authorization: \`Bearer \${process.env.${keyName}}\`,\n    "Content-Type": "application/json",\n  },\n  body: JSON.stringify(${json.replace(/\n/g, "\n  ")}),\n});\nconsole.log(await response.json());`;
+    const authLine = usesGoogleHeader
+      ? `    "x-goog-api-key": process.env.${keyName}!,`
+      : `    Authorization: \`Bearer \${process.env.${keyName}}\`,`;
+    return `// ${m.name} via ${label}\nconst response = await fetch("${url}", {\n  method: "POST",\n  headers: {\n${authLine}\n    "Content-Type": "application/json",\n  },\n  body: JSON.stringify(${json.replace(/\n/g, "\n  ")}),\n});\nconsole.log(await response.json());`;
   }
-  return `# ${m.name} via ${m.source === "nvidia" ? "NVIDIA Build" : "Vercel AI Gateway"}\ncurl -X POST "${url}" \\\n  -H "Authorization: Bearer $${keyName}" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(body)}'`;
+  const curlAuth = usesGoogleHeader ? `-H "x-goog-api-key: $${keyName}"` : `-H "Authorization: Bearer $${keyName}"`;
+  return `# ${m.name} via ${label}\ncurl -X POST "${url}" \\\n  ${curlAuth} \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(body)}'`;
 }
 export function keyCapabilities(m: ModelDto): string[] {
   const out: string[] = [];

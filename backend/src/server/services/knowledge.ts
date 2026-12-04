@@ -30,7 +30,9 @@ import {
   type ScrapeLogLevel,
   type ScrapeMode,
 } from "@backend/server/knowledge/scrape";
+import { getCloudflareBindings, isCloudflareQueueConfigured } from "@backend/server/cloudflare/bindings";
 import { logEvent } from "@backend/server/logger";
+import { publishKafkaEvent } from "@backend/server/queue/kafka";
 import { getProviderConfig } from "@backend/server/services/ai-models";
 import { notify, notifyOwners } from "@backend/server/notifications";
 import { kbEmbedModel, retrieve, type RetrievalResult } from "@backend/server/services/knowledge-retrieval";
@@ -636,6 +638,12 @@ export async function listDocuments(ctx: AuthContext, collectionId?: string): Pr
     ctx.supabase.from("kb_collection_documents").select("collection_id, document_id").eq("workspace_id", ctx.workspaceId),
   ]);
   if (docs.error) throw new Error("Failed to load documents");
+  // Self-heal: close documents whose background scrape died, then reload so the UI shows Retry instead of a spinner.
+  let docRows = docs.data ?? [];
+  if (docRows.some((d) => d.status === "processing") && (await failStaleProcessingDocuments({ workspaceId: ctx.workspaceId })) > 0) {
+    const fresh = await ctx.supabase.from("kb_documents").select(DOC_COLUMNS).eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }).limit(500);
+    if (!fresh.error) docRows = fresh.data ?? docRows;
+  }
   const names = new Map((cols.data ?? []).map((c) => [c.id as string, c.name as string]));
   const docColMap = new Map<string, string[]>();
   for (const l of links.data ?? []) {
@@ -645,7 +653,7 @@ export async function listDocuments(ctx: AuthContext, collectionId?: string): Pr
     if (!arr.includes(cid)) arr.push(cid);
     docColMap.set(did, arr);
   }
-  const all = (docs.data ?? []).map((d) => toDoc(d as unknown as Row, names, docColMap));
+  const all = docRows.map((d) => toDoc(d as unknown as Row, names, docColMap));
   return collectionId ? all.filter((d) => d.collectionIds.includes(collectionId)) : all;
 }
 
@@ -933,11 +941,78 @@ export async function documentDownloadUrl(ctx: AuthContext, id: string): Promise
 }
 
 // ---------- indexing ----------
-export function processDocument(workspaceId: string, documentId: string): Promise<void> {
-  return withUsageScope({ workspaceId, origin: "knowledge" }, () => processDocumentInner(workspaceId, documentId));
+/** Scrape budget while running inside a request's background slot: Cloudflare kills `waitUntil` work ~30 s after the response. */
+const REQUEST_BACKGROUND_BUDGET_MS = 20_000;
+/** Scrape budget on a Cloudflare Queue consumer, which gets minutes of wall-clock time. */
+export const QUEUE_SCRAPE_BUDGET_MS = 110_000;
+/** A document that has not reported progress for this long is considered abandoned. */
+const STALE_PROCESSING_MS = 5 * 60_000;
+
+export interface ProcessDocumentOptions {
+  /** Wall-clock budget for the scrape phase. Defaults to what the current runtime can safely finish. */
+  budgetMs?: number;
+  /** Skip silently unless the document is still marked as processing (guards queue redeliveries). */
+  onlyIfProcessing?: boolean;
 }
 
-async function processDocumentInner(workspaceId: string, documentId: string): Promise<void> {
+export function defaultScrapeBudgetMs(): number {
+  return getCloudflareBindings() ? REQUEST_BACKGROUND_BUDGET_MS : 120_000;
+}
+
+/**
+ * Hands a document to the durable Cloudflare Queue so it can take minutes without being cut off.
+ * Returns false when no queue is available; the caller then falls back to `after()` with a short time budget.
+ */
+export async function enqueueDocumentProcessing(workspaceId: string, documentId: string): Promise<boolean> {
+  if (!isCloudflareQueueConfigured()) return false;
+  return publishKafkaEvent("knowledge.process", { workspaceId, documentId }, documentId);
+}
+
+export function processDocument(workspaceId: string, documentId: string, opts: ProcessDocumentOptions = {}): Promise<void> {
+  return withUsageScope({ workspaceId, origin: "knowledge" }, () => processDocumentInner(workspaceId, documentId, opts));
+}
+
+/**
+ * Marks documents that stopped reporting progress as failed so they never sit on "Processing" forever
+ * (the Worker can be recycled mid-scrape). Safe to call often; returns how many documents were closed.
+ */
+export async function failStaleProcessingDocuments(opts: { workspaceId?: string; olderThanMs?: number; limit?: number } = {}): Promise<number> {
+  try {
+    const admin = createAdminClient();
+    const cutoff = new Date(Date.now() - (opts.olderThanMs ?? STALE_PROCESSING_MS)).toISOString();
+    let q = admin
+      .from("kb_documents")
+      .select("id, workspace_id, name, source_url, created_by")
+      .eq("status", "processing")
+      .lt("updated_at", cutoff)
+      .limit(opts.limit ?? 25);
+    if (opts.workspaceId) q = q.eq("workspace_id", opts.workspaceId);
+    const { data, error } = await q;
+    if (error || !data?.length) return 0;
+    let closed = 0;
+    for (const d of data) {
+      const message = "Processing was interrupted before it finished (the server stopped mid-way). Press Retry to run it again.";
+      const { data: updated } = await admin
+        .from("kb_documents")
+        .update({ status: "failed", progress_stage: "failed", error: message, chunk_count: 0, vector_indexed: false })
+        .eq("id", d.id as string)
+        .eq("status", "processing")
+        .select("id");
+      if (!updated?.length) continue;
+      closed++;
+      await writeIngestionLog(admin, d.workspace_id as string, d.id as string, "error", "failed", message, (d.source_url as string | null) ?? null);
+      const payload = { kind: "kb_document_failed", title: `Document indexing failed: ${d.name as string}`, body: message.slice(0, 240) };
+      if (d.created_by) await notify({ workspaceId: d.workspace_id as string, userId: d.created_by as string, ...payload }).catch(() => undefined);
+      else await notifyOwners(d.workspace_id as string, payload).catch(() => undefined);
+    }
+    return closed;
+  } catch {
+    // The `updated_at` column arrives with migration 20260101002600; until then the watchdog is simply inactive.
+    return 0;
+  }
+}
+
+async function processDocumentInner(workspaceId: string, documentId: string, opts: ProcessDocumentOptions = {}): Promise<void> {
   const admin = createAdminClient();
   const finish = async (patch: Row) => {
     await admin.from("kb_documents").update(patch).eq("id", documentId).eq("workspace_id", workspaceId);
@@ -950,11 +1025,12 @@ async function processDocumentInner(workspaceId: string, documentId: string): Pr
   try {
     const { data: doc } = await admin
       .from("kb_documents")
-      .select("id, collection_id, kind, name, source_url, storage_path, scrape_mode, scrape_config, created_by")
+      .select("id, collection_id, kind, name, source_url, storage_path, scrape_mode, scrape_config, created_by, status")
       .eq("id", documentId)
       .eq("workspace_id", workspaceId)
       .maybeSingle();
     if (!doc) return;
+    if (opts.onlyIfProcessing && doc.status !== "processing") return;
     docRef = { name: String(doc.name), createdBy: (doc.created_by as string | null) ?? null };
 
     const chunkEntries: Array<{ content: string; sourceUrl: string | null; pageTitle: string | null }> = [];
@@ -970,7 +1046,7 @@ async function processDocumentInner(workspaceId: string, documentId: string): Pr
       const cfg: ScrapeConfig =
         doc.scrape_config && typeof doc.scrape_config === "object" ? (doc.scrape_config as ScrapeConfig) : {};
 
-      const scraped = await scrapeWebsite(doc.source_url as string, mode, cfg, {
+      const scraped = await scrapeWebsite(doc.source_url as string, mode, { ...cfg, timeBudgetMs: opts.budgetMs ?? defaultScrapeBudgetMs() }, {
         onLog: async (e) => {
           await log(e.level, e.stage, e.message, e.url ?? null, e.meta);
         },

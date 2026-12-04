@@ -3,10 +3,11 @@ import { z } from "zod";
 import { ApiError, Errors } from "@backend/lib/http/api";
 import { modelSlug, uuid } from "@backend/lib/validation/schemas";
 import type { AuthContext } from "@backend/server/auth/context";
+import { analysisDirective, hasAnalysisDirective } from "@backend/server/ai/analysis";
 import type { CitationSource, RetrievalMode } from "@backend/server/ai/citations";
 import { parseCommandText } from "@backend/server/ai/commands";
 import type { AgenticPayload, AgenticStepEvent } from "@backend/server/ai/market-data-types";
-import { executionMode, supportsImageInput, type ExecutionMode } from "@backend/server/ai/model-catalog";
+import { executionMode, isModelAvailable, supportsImageInput, type ExecutionMode } from "@backend/server/ai/model-catalog";
 import { chat, chatStream, decide, embed, generateImage, rateLimit, vlmText, type ChatMessage, type Usage } from "@backend/server/ai/provider";
 import { withUsageScope } from "@backend/server/ai/usage";
 import {
@@ -19,6 +20,7 @@ import { getModelBySlug } from "@backend/server/services/ai-models";
 import { passagesToCitations, retrieve } from "@backend/server/services/knowledge-retrieval";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
+const imageUrl = z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).max(2_500_000);
 
 export const runInput = z.discriminatedUnion("kind", [
   z.object({
@@ -48,7 +50,15 @@ export const runInput = z.discriminatedUnion("kind", [
     image: z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).max(1_500_000).optional(),
   }),
   z.object({ kind: z.literal("embedding"), model: modelSlug, text: text(8000), inputType: z.enum(["query", "passage"]).default("query") }),
-  z.object({ kind: z.literal("image"), model: modelSlug, prompt: text(2000) }),
+  z.object({
+    kind: z.literal("image"),
+    model: modelSlug,
+    prompt: text(2000),
+    referenceImages: z.array(imageUrl).max(4).optional(),
+    aspectRatio: z.enum(["16:9", "1:1", "9:16", "4:3", "3:4"]).optional(),
+    style: z.string().trim().max(300).optional(),
+    remix: z.boolean().optional(),
+  }),
   z.object({ kind: z.literal("decision"), model: modelSlug, input: text(8000), question: text(500) }),
 ]);
 export type RunInput = z.infer<typeof runInput>;
@@ -191,6 +201,10 @@ async function prepareChatContext(
           : agenticRes.systemContext;
       system = `${system}\n\n${ctxBlock}`;
     }
+    // Agentic answers always end with a detailed analysis (templates already carry it in their instructions).
+    if ((input.agenticMode || input.marketData) && !hasAnalysisDirective(system)) {
+      system = `${system}\n\n${analysisDirective(input.agentCategory)}`;
+    }
   }
 
   const chatMessages: ChatMessage[] = [
@@ -227,6 +241,9 @@ export function runModel(ctx: AuthContext, input: RunInput): Promise<RunResult> 
 async function runModelInner(ctx: AuthContext, input: RunInput): Promise<RunResult> {
   rateLimit(`run:${ctx.userId}`, 25, 60_000);
   const [, model] = await Promise.all([assertExecutionLimit(ctx.workspaceId), getModelBySlug(ctx, input.model)]);
+  if (!isModelAvailable(model)) {
+    throw new ApiError(503, "PROVIDER_NOT_CONFIGURED", `${model.name} requires a ${model.providerName} API key. Add it in Model Catalog -> Paid Provider API Keys.`);
+  }
   const mode: ExecutionMode = executionMode(model);
   if (mode !== input.kind) throw Errors.invalid(`${model.name} is a ${mode} model and cannot run a ${input.kind} request.`);
   const started = Date.now();
@@ -267,7 +284,12 @@ async function runModelInner(ctx: AuthContext, input: RunInput): Promise<RunResu
       return { kind: "embedding", dimensions: r.vector.length, preview: r.vector.slice(0, 8), norm, usage: r.usage, ms: ms() };
     }
     case "image": {
-      const r = await generateImage(model, input.prompt);
+      const r = await generateImage(model, input.prompt, {
+        referenceImages: input.referenceImages,
+        aspectRatio: input.aspectRatio,
+        style: input.style,
+        remix: input.remix,
+      });
       return {
         kind: "image",
         imageBase64: r.imageBase64,
@@ -291,6 +313,9 @@ export async function runModelStream(
 ): Promise<ReadableStream<Uint8Array>> {
   rateLimit(`run:${ctx.userId}`, 25, 60_000);
   const [, model] = await Promise.all([assertExecutionLimit(ctx.workspaceId), getModelBySlug(ctx, input.model)]);
+  if (!isModelAvailable(model)) {
+    throw new ApiError(503, "PROVIDER_NOT_CONFIGURED", `${model.name} requires a ${model.providerName} API key. Add it in Model Catalog -> Paid Provider API Keys.`);
+  }
   if (executionMode(model) !== "chat") {
     throw Errors.invalid(`${model.name} is not a chat model.`);
   }

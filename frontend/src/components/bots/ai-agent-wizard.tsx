@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ArrowRight, BrainCircuit, Check, ChevronRight, Eye, FolderOpen, Globe, Layers, Save, Sparkles, Users, X, XCircle, Bot, AlertCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, BrainCircuit, Check, ChevronRight, Eye, FolderOpen, Globe, Layers, Loader2, Save, Sparkles, Users, Wand2, X, XCircle, Bot, AlertCircle } from "lucide-react";
 /* The avatar preview can be a local blob URL, which next/image cannot optimise. */
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
@@ -24,6 +24,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NO_PENDING, type PendingImage } from "@/components/ui/file-upload";
 import { IconTile } from "@/components/ui/icon-tile";
+import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 import { AGENT_TEMPLATES, parseAgentImport, type AgentPreset } from "@/lib/agent-templates";
@@ -75,9 +76,15 @@ export function AiAgentWizard({ demo, models, imageModels = [], preselectModel, 
       memoryTurns: startTemplate?.memoryTurns ?? 10, tools: { ...DEFAULT_TOOLS, ...startTemplate?.tools },
     });
   const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [aiDraftPrompt, setAiDraftPrompt] = React.useState("");
+  const [aiDraftBusy, setAiDraftBusy] = React.useState(false);
+  const [aiDraftError, setAiDraftError] = React.useState<string>();
   const [filled, setFilled] = React.useState<string | undefined>(startTemplate ? `Filled from the "${startTemplate.name}" template. Review and edit anything.` : undefined);
   const [usernameTouched, setUsernameTouched] = React.useState(Boolean(initial));
   const [pending, setPending] = React.useState<PendingImage>(NO_PENDING);
+  const [refImageUrl, setRefImageUrl] = React.useState<string | null>(null);
+  const [pendingRefFile, setPendingRefFile] = React.useState<File | null>(null);
+  const [refImageBusy, setRefImageBusy] = React.useState(false);
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [saving, setSaving] = React.useState(false);
   const [activating, setActivating] = React.useState(false);
@@ -144,6 +151,97 @@ export function AiAgentWizard({ demo, models, imageModels = [], preselectModel, 
   const stagedUrl = React.useMemo(() => (pending.kind === "set" ? URL.createObjectURL(pending.blob) : null), [pending]);
   React.useEffect(() => () => { if (stagedUrl) URL.revokeObjectURL(stagedUrl); }, [stagedUrl]);
   const avatarUrl = pending.kind === "remove" ? null : stagedUrl ?? savedAvatar;
+
+  // Hydrate signed preview URL for the agent's default reference photo when editing an existing agent.
+  React.useEffect(() => {
+    if (demo || !agent?.id || !agent.referenceImagePath) {
+      if (!pendingRefFile) setRefImageUrl(null);
+      return;
+    }
+    let alive = true;
+    fetch(`/api/v1/ai-agents/${agent.id}/reference-image`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive && j?.data?.url) setRefImageUrl(String(j.data.url)); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [agent?.id, agent?.referenceImagePath, demo, pendingRefFile]);
+
+  const stagedRefUrl = React.useMemo(() => (pendingRefFile ? URL.createObjectURL(pendingRefFile) : null), [pendingRefFile]);
+  React.useEffect(() => () => { if (stagedRefUrl) URL.revokeObjectURL(stagedRefUrl); }, [stagedRefUrl]);
+  const effectiveRefUrl = stagedRefUrl ?? refImageUrl;
+
+  async function uploadReferenceFile(agentId: string, file: File): Promise<boolean> {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`/api/v1/ai-agents/${agentId}/reference-image`, { method: "POST", body: fd });
+    const json = (await res.json().catch(() => null)) as { data?: { path?: string; url?: string | null }; error?: { message?: string } } | null;
+    if (!res.ok || !json?.data?.path) {
+      setFormError(json?.error?.message ?? "Could not upload reference photo.");
+      return false;
+    }
+    setRefImageUrl(json.data.url ?? null);
+    setAgent((cur) => (cur ? { ...cur, referenceImagePath: json.data!.path! } : cur));
+    setPendingRefFile(null);
+    return true;
+  }
+
+  async function handlePickRefImage(file: File) {
+    setFormError(undefined);
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      return setFormError("Upload a PNG, JPG, or WebP reference photo.");
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return setFormError("Reference photo must be under 5 MB.");
+    }
+    if (!agent?.id) {
+      setPendingRefFile(file);
+      toast.info("Reference photo staged — it will upload as soon as you continue.");
+      return;
+    }
+    setRefImageBusy(true);
+    const okUp = await uploadReferenceFile(agent.id, file);
+    setRefImageBusy(false);
+    if (okUp) toast.success("Default reference photo saved!");
+  }
+
+  async function handleRemoveRefImage() {
+    if (pendingRefFile) {
+      setPendingRefFile(null);
+      return;
+    }
+    if (!agent?.id || demo) return;
+    setRefImageBusy(true);
+    const r = await api<void>(`/api/v1/ai-agents/${agent.id}/reference-image`, { method: "DELETE" });
+    setRefImageBusy(false);
+    if (r.ok) {
+      setRefImageUrl(null);
+      setAgent((cur) => (cur ? { ...cur, referenceImagePath: null } : cur));
+      toast.info("Default reference photo removed.");
+    }
+  }
+
+  async function runAiAutoFill(promptText?: string) {
+    const text = (promptText ?? aiDraftPrompt).trim();
+    if (text.length < 6) {
+      setAiDraftError("Describe your bot in one sentence (e.g. YouTube gaming thumbnail bot with /thumbnail and /remix).");
+      return;
+    }
+    if (demo) {
+      setAiDraftError("Demo mode: connect Supabase to use Auto-fill with AI.");
+      return;
+    }
+    setAiDraftBusy(true);
+    setAiDraftError(undefined);
+    const r = await api<AgentPreset>("/api/v1/ai-agents/draft-with-ai", { body: { prompt: text } });
+    setAiDraftBusy(false);
+    if (!r.ok) {
+      setAiDraftError(r.message);
+      return;
+    }
+    applyPreset(r.data, "AI Auto-fill");
+    const cmdCount = r.data.commands?.length ?? 0;
+    toast.success(`Drafted "${r.data.name}" with ${cmdCount} slash command${cmdCount === 1 ? "" : "s"}!`);
+  }
 
   function validateStep(s: number): FieldErrors {
     const e: FieldErrors = {};
@@ -242,6 +340,9 @@ export function AiAgentWizard({ demo, models, imageModels = [], preselectModel, 
     if (avatarPath !== undefined && agent?.avatarPath && agent.avatarPath !== avatarPath) void sb.storage.from(BUCKETS.avatars).remove([agent.avatarPath]);
     setAgent(r.data);
     setPending(NO_PENDING);
+    if (pendingRefFile) {
+      await uploadReferenceFile(r.data.id, pendingRefFile);
+    }
     if (opts?.silent && hadLocalChanges) setEditedInSession(true);
     if (!opts?.silent) setEditedInSession(false);
     if (!agent) router.replace(`/ai/agents/${r.data.id}?step=${redirectStep}`, { scroll: false });
@@ -359,19 +460,71 @@ export function AiAgentWizard({ demo, models, imageModels = [], preselectModel, 
             <div><h2 className="text-xl font-extrabold leading-tight">{meta.title}</h2><p className="text-sm text-muted">{meta.sub}</p></div>
           </div>
 
-          {step === 1 && !initial && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 p-3">
-              <p className="flex min-w-0 items-center gap-2 text-sm text-foreground/85"><Sparkles className="size-4 shrink-0 text-lavender" aria-hidden />{filled ?? "Save time: start from a template or import a file to auto-fill the details."}</p>
-              <Button variant="outline" size="sm" onClick={() => setPickerOpen(true)}>Templates &amp; import</Button>
+          {step === 1 && (
+            <div className="mb-4 space-y-3 rounded-xl border border-primary/30 bg-primary/10 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground/90">
+                  <Wand2 className="size-4 shrink-0 text-lavender" aria-hidden />
+                  {filled ?? "Auto-fill with AI or start from a template"}
+                </p>
+                <Button variant="outline" size="sm" onClick={() => setPickerOpen(true)}>Templates &amp; import</Button>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  aria-label="Describe the Telegram bot you want AI to draft"
+                  placeholder="e.g. Gaming YouTube thumbnail studio for my channel with /thumbnail, /remix, /banner and /logo"
+                  value={aiDraftPrompt}
+                  onChange={(e) => { setAiDraftPrompt(e.target.value); setAiDraftError(undefined); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void runAiAutoFill(); } }}
+                />
+                <Button type="button" size="sm" className="h-10 shrink-0 px-4" disabled={aiDraftBusy} onClick={() => void runAiAutoFill()}>
+                  {aiDraftBusy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
+                  {aiDraftBusy ? "Drafting..." : "Auto-fill with AI"}
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-muted">Quick ideas:</span>
+                {[
+                  ["YouTube Thumbnail Studio", "Gaming & live stream YouTube thumbnail bot using my reference photo with /thumbnail, /remix, /banner, /poster and /logo"],
+                  ["Instagram Reels Cover Bot", "Instagram Reels & Shorts cover designer with /reel, /post, /story, /remix and /caption"],
+                  ["Product Ad Poster Bot", "E-commerce product photography & sale poster designer with /product, /poster, /ad and /remix"],
+                  ["NSE/BSE Stock Broker", "Indian NSE BSE MSE live stock broker & daily morning market briefing bot"],
+                ].map(([label, promptText]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={aiDraftBusy}
+                    onClick={() => { setAiDraftPrompt(promptText!); void runAiAutoFill(promptText!); }}
+                    className="rounded-full border border-border bg-surface/80 px-2.5 py-0.5 font-medium text-foreground/85 transition hover:border-lavender/60 hover:bg-primary/15"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {aiDraftError && <p role="alert" className="text-xs font-medium text-bad">{aiDraftError}</p>}
             </div>
           )}
 
           <div className={cn(step === 1 && "grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]")}>
             <div>
               {step === 1 && (
-                <StepBasics form={form} patch={patch} errors={errors} avatarUrl={savedAvatar} pending={pending} onPending={setPending} saving={saving} disabledUpload={demo} usernameLocked={Boolean(agent?.botId)}
+                <StepBasics
+                  form={form}
+                  patch={patch}
+                  errors={errors}
+                  avatarUrl={savedAvatar}
+                  pending={pending}
+                  onPending={setPending}
+                  saving={saving}
+                  disabledUpload={demo}
+                  usernameLocked={Boolean(agent?.botId)}
+                  refImageUrl={effectiveRefUrl}
+                  refImageBusy={refImageBusy}
+                  onPickRefImage={(f) => void handlePickRefImage(f)}
+                  onRemoveRefImage={() => void handleRemoveRefImage()}
                   onName={(v) => { patch({ name: v }); if (!usernameTouched) patch({ username: suggestUsername(v) }); }}
-                  onUsername={(v) => { setUsernameTouched(true); patch({ username: v }); }} />
+                  onUsername={(v) => { setUsernameTouched(true); patch({ username: v }); }}
+                />
               )}
               {step === 0 && <StepTelegram agent={agent} demo={demo} onConnected={(a) => { setAgent(a); setErrors((e) => ({ ...e, telegram: undefined })); if (!initial) router.replace(`/ai/agents/${a.id}?step=1`, { scroll: false }); else setStep(1); }} blockedMessage={errors.telegram} />}
               {step === 2 && <StepModel form={form} patch={patch} models={models} imageModels={imageModels} error={errors.modelSlug} errors={errors} />}
@@ -428,7 +581,7 @@ export function AiAgentWizard({ demo, models, imageModels = [], preselectModel, 
         </Card>
 
         {step !== 0 && (
-          <TelegramPreview key={`${agent?.id ?? "new"}:${form.modelSlug ?? ""}`} name={form.name.trim()} avatar={avatarUrl} onAsk={onAsk}
+          <TelegramPreview key={`${agent?.id ?? "new"}:${form.modelSlug ?? ""}`} name={form.name.trim()} avatar={avatarUrl} commands={form.commands} modelSlug={form.modelSlug} onAsk={onAsk}
             note={onAsk ? "Replies come from the saved agent. Save changes to test them." : "Choose a model and save the agent to chat with it live."} />
         )}
       </div>

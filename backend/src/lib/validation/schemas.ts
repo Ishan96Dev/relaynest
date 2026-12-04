@@ -99,6 +99,8 @@ export const createAiAgentInput = z.object({
   description: z.string().trim().min(1, "Enter a description.").max(300),
   /** Object path in the `avatars` bucket; must live in the caller's own folder (checked in the service). */
   avatarPath: z.string().trim().max(200).nullable().optional(),
+  /** Optional default face/channel-logo photo in `agent-references` bucket for /thumbnail & design commands. */
+  referenceImagePath: z.string().trim().max(260).nullable().optional(),
   language: z.string().trim().min(2).max(40).default("English"),
   category: z.string().trim().min(2).max(60).default("Community Manager"),
   modelSlug: modelSlug.nullable().optional(),
@@ -136,6 +138,7 @@ export const updateAiAgentInput = z
     username: telegramBotUsername,
     description: z.string().trim().min(1).max(300),
     avatarPath: z.string().trim().max(200).nullable(),
+    referenceImagePath: z.string().trim().max(260).nullable(),
     language: z.string().trim().min(2).max(40),
     category: z.string().trim().min(2).max(60),
     modelSlug: modelSlug.nullable(),

@@ -2,6 +2,7 @@ import "server-only";
 import { logEvent } from "@backend/server/logger";
 import type { QueueEventEnvelope } from "@backend/server/queue/kafka";
 import { loadToken, markBotDeletedOnTelegram } from "@backend/server/services/bots";
+import { processDocument, QUEUE_SCRAPE_BUDGET_MS } from "@backend/server/services/knowledge";
 import { processTelegramUpdate, type TelegramBotRow } from "@backend/server/services/telegram-webhook";
 import { runWorkflow, type TriggerKind } from "@backend/server/services/workflow-runner";
 import {
@@ -129,6 +130,14 @@ export async function processQueueEnvelope(
       idempotencyKey: p.idempotencyKey,
     });
     return { action: "ack", reason: "workflow_ran" };
+  }
+
+  if (envelope.topic === "knowledge.process") {
+    const p = envelope.payload as { workspaceId?: string; documentId?: string };
+    if (!p?.workspaceId || !p?.documentId) return { action: "ack", reason: "invalid_knowledge_job" };
+    // processDocument records its own failures on the document, so the message is always acknowledged.
+    await processDocument(p.workspaceId, p.documentId, { budgetMs: QUEUE_SCRAPE_BUDGET_MS, onlyIfProcessing: true });
+    return { action: "ack", reason: "knowledge_processed" };
   }
 
   if (envelope.topic === "telegram.updates") {

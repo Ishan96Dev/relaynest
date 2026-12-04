@@ -1,11 +1,11 @@
 "use client";
-import { ArrowRight, Boxes, BrainCircuit, Gift, Layers, Star, Timer } from "lucide-react";
+import { AlertTriangle, ArrowRight, Boxes, BrainCircuit, CheckCircle2, Gift, KeyRound, Layers, Lock, Star, Timer, XCircle } from "lucide-react";
 import * as React from "react";
-import { canPowerAgent, type ModelDto } from "@backend/server/ai/model-catalog";
+import { canPowerAgent, isModelAvailable, type ModelDto } from "@backend/server/ai/model-catalog";
 import { ProviderMark } from "@/components/ai/provider-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { availabilityLabel, formatTokens, joinModalities } from "@/lib/model-format";
+import { availabilityLabel, formatModelPriceHint, formatTokens, joinModalities } from "@/lib/model-format";
 import { cn } from "@/lib/utils";
 
 export function FavoriteButton({ model, onToggle, className }: { model: ModelDto; onToggle: (m: ModelDto) => void; className?: string }) {
@@ -23,20 +23,26 @@ export function FavoriteButton({ model, onToggle, className }: { model: ModelDto
 }
 
 function badgeTone(m: ModelDto) {
-  if (m.badge === "Open Source") return "success" as const;
+  if (!isModelAvailable(m)) return "warning" as const;
+  if (m.badge === "Open Source" || m.badge === "Photo to Image") return "success" as const;
   if (m.badge === "Efficient") return "warning" as const;
   return "primary" as const;
 }
 
-export function ModelCard({ model, selected, compact, onSelect, onToggleFavorite }: {
-  model: ModelDto; selected: boolean; compact?: boolean; onSelect: (m: ModelDto) => void; onToggleFavorite: (m: ModelDto) => void;
+export function ModelCard({ model, selected, compact, onSelect, onToggleFavorite, onConfigureKey }: {
+  model: ModelDto; selected: boolean; compact?: boolean; onSelect: (m: ModelDto) => void; onToggleFavorite: (m: ModelDto) => void; onConfigureKey?: (source: ModelDto["source"]) => void;
 }) {
   const free = model.isFree;
   const agentReady = canPowerAgent(model);
+  const locked = !isModelAvailable(model);
+  const keyInvalid = Boolean(model.requiresUserKey && model.providerConfigured && model.providerKeyStatus === "invalid");
+  const keyQuota = Boolean(model.requiresUserKey && model.providerConfigured && model.providerKeyStatus === "quota_exceeded");
+  const keyActive = Boolean(model.requiresUserKey && model.providerConfigured && model.providerKeyStatus === "valid");
+  const priceHint = formatModelPriceHint(model);
   return (
     <article
       aria-label={model.name}
-      className={cn("lift flex h-full min-w-0 flex-col gap-3 rounded-2xl border bg-gradient-to-b from-surface to-surface-2 p-4 transition", selected ? "border-lavender shadow-[0_0_34px_-10px_rgb(var(--rn-primary))] ring-1 ring-primary/50" : "border-border")}
+      className={cn("lift flex h-full min-w-0 flex-col gap-3 rounded-2xl border bg-gradient-to-b from-surface to-surface-2 p-4 transition", selected ? "border-lavender shadow-[0_0_34px_-10px_rgb(var(--rn-primary))] ring-1 ring-primary/50" : "border-border", locked && "opacity-90")}
     >
       <header className="flex items-start gap-3">
         <ProviderMark providerKey={model.providerKey} name={model.providerName} size={compact ? "md" : "lg"} />
@@ -44,7 +50,17 @@ export function ModelCard({ model, selected, compact, onSelect, onToggleFavorite
           <h3 className={cn("truncate font-bold leading-tight", compact ? "text-base" : "text-lg")}>{model.name}</h3>
           <p className="truncate text-sm text-muted">{model.providerName}</p>
         </div>
-        {model.badge && <Badge tone={badgeTone(model)} className="rounded-full">{model.badge}</Badge>}
+        {keyInvalid ? (
+          <Badge tone="danger" className="rounded-full"><XCircle className="size-3" aria-hidden />Invalid Key</Badge>
+        ) : keyQuota ? (
+          <Badge tone="warning" className="rounded-full"><AlertTriangle className="size-3" aria-hidden />Quota</Badge>
+        ) : locked ? (
+          <Badge tone="warning" className="rounded-full"><Lock className="size-3" aria-hidden />API Key</Badge>
+        ) : keyActive ? (
+          <Badge tone="success" dot className="rounded-full">Active</Badge>
+        ) : (
+          model.badge && <Badge tone={badgeTone(model)} className="rounded-full">{model.badge}</Badge>
+        )}
         <FavoriteButton model={model} onToggle={onToggleFavorite} className="-mr-1 -mt-1" />
       </header>
 
@@ -63,16 +79,34 @@ export function ModelCard({ model, selected, compact, onSelect, onToggleFavorite
       </dl>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={free || model.isOpenSource ? "success" : "neutral"} className="rounded-full py-1">
-          {free ? <Gift className="size-3" aria-hidden /> : null}{availabilityLabel(model)}
+        <Badge
+          tone={keyInvalid ? "danger" : keyQuota || locked ? "warning" : free || model.isOpenSource || keyActive ? "success" : "neutral"}
+          className="rounded-full py-1"
+        >
+          {keyInvalid ? <XCircle className="size-3" aria-hidden /> : keyQuota ? <AlertTriangle className="size-3" aria-hidden /> : locked ? <Lock className="size-3" aria-hidden /> : keyActive ? <CheckCircle2 className="size-3" aria-hidden /> : free ? <Gift className="size-3" aria-hidden /> : null}
+          {availabilityLabel(model)}
         </Badge>
         {model.isThinking && <Badge tone="info" className="rounded-full py-1"><BrainCircuit className="size-3" aria-hidden />Thinking</Badge>}
         <Badge tone={agentReady ? "primary" : "neutral"} className="rounded-full py-1">{agentReady ? "Agent-ready" : "Playground"}</Badge>
       </div>
+      {priceHint && (
+        <p className="text-[11px] font-medium text-muted">
+          Est. rate: <span className="text-foreground/85">{priceHint}</span>
+        </p>
+      )}
 
-      <Button className="w-full" onClick={() => onSelect(model)} aria-label={`View details for ${model.name}`}>
-        View Details <ArrowRight className="size-4" aria-hidden />
-      </Button>
+      {locked && onConfigureKey ? (
+        <div className="flex gap-2">
+          <Button variant={keyInvalid ? "danger" : "outline"} className="flex-1" onClick={() => onConfigureKey(model.source)}>
+            <KeyRound className="size-4" aria-hidden />{keyInvalid ? "Fix API Key" : "Add API Key"}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => onSelect(model)} aria-label={`View details for ${model.name}`}>Details</Button>
+        </div>
+      ) : (
+        <Button className="w-full" onClick={() => onSelect(model)} aria-label={`View details for ${model.name}`}>
+          View Details <ArrowRight className="size-4" aria-hidden />
+        </Button>
+      )}
     </article>
   );
 }

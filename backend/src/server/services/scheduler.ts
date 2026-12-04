@@ -3,6 +3,7 @@ import { nextRun } from "@backend/lib/cron";
 import { isSupabaseConfigured } from "@backend/lib/env/public";
 import { createAdminClient } from "@backend/lib/supabase/admin";
 import { sendRenewalReminders } from "@backend/server/notifications";
+import { failStaleProcessingDocuments } from "@backend/server/services/knowledge";
 import { runWorkflow } from "@backend/server/services/workflow-runner";
 export interface TickResult { due: number; ran: number; skipped: number }
 /**
@@ -17,6 +18,8 @@ export async function runDueSchedules(limit = 25): Promise<TickResult> {
   const now = new Date();
   // Billing: remind owners a few days before a plan renews or expires (deduped, so this is cheap on every tick).
   await sendRenewalReminders().catch((e) => console.error("[scheduler] renewal reminders failed:", e instanceof Error ? e.message : "unknown"));
+  // Knowledge Base: close documents whose background scrape was killed mid-way so they show Retry instead of spinning forever.
+  await failStaleProcessingDocuments().catch((e) => console.error("[scheduler] stale knowledge sweep failed:", e instanceof Error ? e.message : "unknown"));
   const { data: due } = await db.from("workflow_schedules").select("workflow_id, cron, timezone, next_run_at")
     .eq("enabled", true).lte("next_run_at", now.toISOString()).order("next_run_at", { ascending: true }).limit(limit);
   const result: TickResult = { due: due?.length ?? 0, ran: 0, skipped: 0 };

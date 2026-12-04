@@ -2,9 +2,21 @@ import { after } from "next/server";
 import { ApiError, Errors, ok, readJson, route } from "@backend/lib/http/api";
 import { urlDocumentInput, uuid } from "@backend/lib/validation/schemas";
 import { requireAuth } from "@backend/server/auth/context";
-import { createFileDocument, createUrlDocument, listDocuments, processDocument } from "@backend/server/services/knowledge";
+import {
+  createFileDocument,
+  createUrlDocument,
+  enqueueDocumentProcessing,
+  listDocuments,
+  processDocument,
+} from "@backend/server/services/knowledge";
 
 export const maxDuration = 300;
+
+/** Durable Queue first (survives the response ending); `after()` with a short time budget as the fallback. */
+async function scheduleProcessing(workspaceId: string, documentId: string) {
+  if (await enqueueDocumentProcessing(workspaceId, documentId)) return;
+  after(() => processDocument(workspaceId, documentId));
+}
 
 export const GET = route(async (req, _ctx, requestId) => {
   const ctx = await requireAuth();
@@ -41,7 +53,7 @@ export const POST = route(async (req, _ctx, requestId) => {
     const primaryColId = uuid.parse(form.get("collectionId"));
     const extraColIds = parseExtraCollectionIds(form.get("collectionIds"));
     const doc = await createFileDocument(ctx, primaryColId, file, extraColIds);
-    after(() => processDocument(ctx.workspaceId, doc.id));
+    await scheduleProcessing(ctx.workspaceId, doc.id);
     return ok(doc, {}, 201, requestId);
   }
   const input = urlDocumentInput.parse(await readJson(req));
@@ -56,6 +68,6 @@ export const POST = route(async (req, _ctx, requestId) => {
       excludePatterns: input.excludePatterns,
     },
   });
-  after(() => processDocument(ctx.workspaceId, doc.id));
+  await scheduleProcessing(ctx.workspaceId, doc.id);
   return ok(doc, {}, 201, requestId);
 });

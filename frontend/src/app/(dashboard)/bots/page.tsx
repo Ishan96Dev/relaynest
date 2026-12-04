@@ -4,7 +4,7 @@ import { BotsList } from "@/components/bots/bots-list";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { isSupabaseConfigured } from "@backend/lib/env/public";
-import { canPowerAgent } from "@backend/server/ai/model-catalog";
+import { canPowerAgent, isModelAvailable } from "@backend/server/ai/model-catalog";
 import { requireAuth } from "@backend/server/auth/context";
 import { listAiAgents } from "@backend/server/services/ai-agents";
 import { listModels } from "@backend/server/services/ai-models";
@@ -27,12 +27,14 @@ export default async function BotsPage() {
     }
   }
 
-  const [{ bots }, agents, history, models] = await Promise.all([
+  const [{ bots }, agents, history, allModels] = await Promise.all([
     getDashboardData(),
     configured ? requireAuth().then(listAiAgents).catch(() => []) : Promise.resolve([]),
     configured ? requireAuth().then(listBotHistory).catch(() => []) : Promise.resolve([]),
     configured ? requireAuth().then((c) => listModels(c).then((all) => all.filter(canPowerAgent))).catch(() => []) : Promise.resolve([]),
   ]);
+  const usedSlugs = new Set(agents.map((a) => a.modelSlug).filter(Boolean));
+  const models = allModels.filter((m) => isModelAvailable(m) || usedSlugs.has(m.slug));
 
   const agentByBotId = new Map(agents.filter((a) => a.botId).map((a) => [a.botId!, a]));
   const enrichedBots = bots.map((b) => {

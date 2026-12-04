@@ -12,11 +12,15 @@ import {
   resolveModelFromDb,
   type DbRunnableModel,
 } from "@backend/server/services/ai-models";
+import { assertPaidSpendAllowed } from "@backend/server/services/ai-budget";
+import { resolveProviderApiKey } from "@backend/server/services/provider-key-store";
+import { aspectDimensions, buildDesignPrompt, openAiSize, type DesignAspect } from "./design-prompts";
 import {
   computeReasoningBudget,
   DEEP_THINKING_MIN_TOKENS,
   PLAYGROUND_MAX_TOKENS_CAP,
   supportsReasoningBudget,
+  type ModelSource,
   type ProviderRecord,
 } from "./model-catalog";
 import { recordUsage, type UsageKind } from "./usage";
@@ -170,12 +174,33 @@ export function base64ToBytes(base64: string): Uint8Array {
   return out;
 }
 
-/** Reads the provider's API key using the `env_key_name` stored in Supabase `public.ai_providers`. */
-function auth(provider: ProviderRecord, accept = "application/json") {
-  const key = process.env[provider.envKeyName]?.trim();
-  if (!key) {
-    throw new ApiError(503, "PROVIDER_NOT_CONFIGURED", `This model needs ${provider.envKeyName} on the server. Add it to .env and restart.`);
+/** Resolves the provider's API key (workspace DB key first, then server env) and strictly enforces workspace paid spend caps. */
+async function requireProviderKey(
+  provider: ProviderRecord,
+  model?: Pick<RunnableModel, "slug" | "apiModelId">,
+): Promise<string> {
+  if (provider.isPaid) {
+    await assertPaidSpendAllowed(provider, { modelSlug: model?.slug, modelName: model?.apiModelId });
   }
+  const resolved = await resolveProviderApiKey(provider);
+  if (!resolved?.key) {
+    throw new ApiError(
+      503,
+      "PROVIDER_NOT_CONFIGURED",
+      provider.requiresUserKey
+        ? `${provider.displayName} requires your API key. Add it in Model Catalog -> Paid Provider API Keys.`
+        : `This model needs ${provider.envKeyName} on the server. Add it to .env and restart.`,
+    );
+  }
+  return resolved.key;
+}
+
+async function auth(
+  provider: ProviderRecord,
+  accept = "application/json",
+  model?: Pick<RunnableModel, "slug" | "apiModelId">,
+) {
+  const key = await requireProviderKey(provider, model);
   return { authorization: `Bearer ${key}`, "content-type": "application/json", accept };
 }
 
@@ -223,12 +248,13 @@ async function post(
   body: unknown,
   timeoutMs = TIMEOUT_MS,
   signal?: AbortSignal,
+  model?: Pick<RunnableModel, "slug" | "apiModelId">,
 ): Promise<Record<string, unknown>> {
   const sendOnce = async (payload: unknown): Promise<Response> => {
     try {
       return await fetch(url, {
         method: "POST",
-        headers: auth(provider),
+        headers: await auth(provider, "application/json", model),
         body: JSON.stringify(payload),
         signal: combineSignals(timeoutMs, signal),
       });
@@ -303,11 +329,14 @@ function effectiveMaxTokensFor(model: RunnableModel, requested: number | undefin
 function buildChatRequest(model: RunnableModel, provider: ProviderRecord, messages: ChatMessage[], opts: ChatOptions, stream: boolean) {
   const deepThink = Boolean(opts.thinking && model.isThinking);
   const maxTokens = effectiveMaxTokensFor(model, opts.maxTokens, deepThink);
+  // OpenAI GPT-5.x, GPT-6.x, and o-series models use `max_completion_tokens` on /v1/chat/completions.
+  const usesMaxCompletionTokens = model.source === "openai" && /^(o[134]|gpt-[56])/i.test(model.apiModelId);
   const body: Record<string, unknown> = {
     model: model.apiModelId,
     messages,
-    temperature: opts.temperature ?? 0.5,
-    max_tokens: maxTokens,
+    ...(usesMaxCompletionTokens
+      ? { max_completion_tokens: maxTokens }
+      : { temperature: opts.temperature ?? 0.5, max_tokens: maxTokens }),
     stream,
   };
   if (stream) {
@@ -327,7 +356,12 @@ function buildChatRequest(model: RunnableModel, provider: ProviderRecord, messag
     }
   }
   const path = model.endpointPath || "/chat/completions";
-  const url = `${provider.chatBaseUrl}${path}`;
+  // Google Gemini uses `/v1beta/openai/chat/completions` for OpenAI-compatible chat, vision & OCR.
+  const base =
+    model.source === "google" && path === "/chat/completions" && !provider.chatBaseUrl.endsWith("/openai")
+      ? `${provider.chatBaseUrl}/openai`
+      : provider.chatBaseUrl;
+  const url = `${base}${path}`;
   return {
     url,
     body,
@@ -359,10 +393,10 @@ async function chatOnce(
   provider: ProviderRecord,
   messages: ChatMessage[],
   opts: ChatOptions,
-): Promise<{ text: string; thinking?: string; usage: Usage; modelUsed: string; modelSlug: string; source: "nvidia" | "vercel" }> {
+): Promise<{ text: string; thinking?: string; usage: Usage; modelUsed: string; modelSlug: string; source: ModelSource }> {
   const startedAt = Date.now();
   const { url, body, totalTimeoutMs } = buildChatRequest(model, provider, messages, opts, false);
-  const json = await post(url, provider, body, totalTimeoutMs, opts.signal);
+  const json = await post(url, provider, body, totalTimeoutMs, opts.signal, model);
   const choice = (json.choices as { message?: { content?: unknown } }[] | undefined)?.[0];
   const message = choice?.message as { content?: unknown; reasoning_content?: unknown; reasoning?: unknown } | undefined;
   const content = message?.content;
@@ -385,7 +419,7 @@ async function chatOnce(
       { ...opts, thinking: false, maxTokens: Math.min(Math.max(opts.maxTokens ?? 4096, 4096), 8192) },
       false,
     );
-    const synthJson = await post(synthReq.url, provider, synthReq.body, TIMEOUT_MS, opts.signal);
+    const synthJson = await post(synthReq.url, provider, synthReq.body, TIMEOUT_MS, opts.signal, model);
     const synthMsg = (synthJson.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message;
     const synthContent = synthMsg?.content;
     const synthRaw = typeof synthContent === "string" ? synthContent : "";
@@ -420,12 +454,13 @@ export async function chat(
   model: RunnableModel,
   messages: ChatMessage[],
   opts: ChatOptions = {},
-): Promise<{ text: string; thinking?: string; usage: Usage; modelUsed?: string; modelSlug?: string; source?: "nvidia" | "vercel"; usedFallback?: boolean }> {
+): Promise<{ text: string; thinking?: string; usage: Usage; modelUsed?: string; modelSlug?: string; source?: ModelSource; usedFallback?: boolean }> {
   const resolved = await resolveModelFromDb(model);
   const allowFallback = opts.allowFallback ?? resolved.provider.supportsThinkingToggle;
   try {
     return await chatOnce(resolved.model, resolved.provider, messages, opts);
   } catch (err) {
+    if (err instanceof ApiError && err.code === "PAID_SPEND_LIMIT_REACHED") throw err;
     if (opts.signal?.aborted || !allowFallback || !isFallbackableError(err)) throw err;
     const fallbacks = await getDbFallbackModels({
       source: resolved.model.source,
@@ -495,7 +530,7 @@ async function openStream(
     try {
       res = await fetch(url, {
         method: "POST",
-        headers: auth(provider, "text/event-stream"),
+        headers: await auth(provider, "text/event-stream", model),
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
@@ -891,15 +926,51 @@ export function cleanRawImagePrompt(raw: string): string {
 }
 
 /** Picks FLUX-supported aspect ratio dimensions (valid NVIDIA NIM sizes: 768..1344 in steps of 64). */
-export function pickImageDimensions(prompt: string): { width: number; height: number } {
+export function pickImageDimensions(prompt: string, explicitAspect?: DesignAspect): { width: number; height: number } {
+  if (explicitAspect) return aspectDimensions(explicitAspect);
   const p = prompt.toLowerCase();
-  if (/\b(portrait|vertical|poster|phone wallpaper|9:16|story|reel|mobile wallpaper|headshot)\b/.test(p)) {
+  if (/\b(portrait|vertical|poster|phone wallpaper|9:16|story|reel|shorts|tiktok|mobile wallpaper|headshot)\b/.test(p)) {
     return { width: 896, height: 1152 };
   }
-  if (/\b(landscape|widescreen|wide shot|banner|desktop wallpaper|16:9|panorama|panoramic|cinematic wide|header)\b/.test(p)) {
+  if (/\b(thumbnail|youtube|yt\b|stream|live\s*stream|landscape|widescreen|wide shot|banner|desktop wallpaper|16:9|panorama|panoramic|cinematic wide|header)\b/.test(p)) {
     return { width: 1280, height: 768 };
   }
   return { width: 1024, height: 1024 };
+}
+
+/** Picks a standard aspect ratio string for reference-image models (Kontext, Gemini, OpenAI). */
+export function pickAspectRatio(prompt: string, explicit?: DesignAspect): DesignAspect {
+  if (explicit) return explicit;
+  const p = prompt.toLowerCase();
+  if (/\b(9:16|portrait|vertical|reel|reels|story|stories|shorts|tiktok|phone wallpaper)\b/.test(p)) return "9:16";
+  if (/\b(3:4|poster|flyer)\b/.test(p)) return "3:4";
+  if (/\b(4:3)\b/.test(p)) return "4:3";
+  if (/\b(16:9|thumbnail|youtube|banner|widescreen|landscape|live\s*stream|header)\b/.test(p)) return "16:9";
+  return "1:1";
+}
+
+interface ParsedRefImage {
+  mime: string;
+  ext: string;
+  base64: string;
+  dataUri: string;
+}
+
+function parseReferenceImage(raw: string): ParsedRefImage | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const m = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(trimmed);
+  if (m) {
+    const mime = m[1]!.toLowerCase();
+    const base64 = m[2]!.replace(/\s+/g, "");
+    if (base64.length < 32) return null;
+    const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+    return { mime, ext, base64, dataUri: `data:${mime};base64,${base64}` };
+  }
+  const base64 = trimmed.replace(/\s+/g, "");
+  if (base64.length < 32) return null;
+  const { mime, ext } = sniffImageMime(base64);
+  return { mime, ext, base64, dataUri: `data:${mime};base64,${base64}` };
 }
 
 /** Deterministic detailing suffix used when LLM prompt enrichment is skipped or unavailable. */
@@ -1006,6 +1077,18 @@ export interface GenerateImageOptions {
   maxBudgetMs?: number;
   /** Per-attempt HTTP timeout against an upstream image endpoint. Defaults to 12 s. */
   attemptTimeoutMs?: number;
+  /** Up to 4 reference photos (data URIs or raw base64) for photo-to-image thumbnails, banners and /remix edits. */
+  referenceImages?: string[];
+  /** Target output aspect ratio ("16:9", "1:1", "9:16", "4:3", "3:4"). Auto-detected from prompt if omitted. */
+  aspectRatio?: DesignAspect;
+  /** True when editing an existing generated image in place (e.g. /remix). */
+  remix?: boolean;
+  /** Optional style preset key ("epic", "clean", "vlog", "tech") or custom style text. */
+  style?: string;
+  /** Optional command prompt template (where `{input}` is replaced by the user's topic). */
+  promptTemplate?: string;
+  /** Skip LLM prompt expansion when the caller already composed a complete design prompt. */
+  skipExpand?: boolean;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -1044,9 +1127,51 @@ const CF_EDGE_IMAGE_MODELS = [
 async function generateImageViaCloudflareAi(
   prompt: string,
   deadlineMs: number,
-): Promise<{ imageBase64: string; modelUsed: string } | null> {
+  refImages: ParsedRefImage[] = [],
+  dims: { width: number; height: number } = { width: 1024, height: 1024 },
+): Promise<{ imageBase64: string; modelUsed: string; width: number; height: number } | null> {
   const ai = getCloudflareAi();
   if (!ai) return null;
+
+  // Multi-reference image editing on Cloudflare Workers AI uses FLUX.2 Klein 4B multipart form-data (up to 4 input_image_N).
+  if (refImages.length > 0) {
+    const remaining = deadlineMs - Date.now();
+    if (remaining < 3_500) return null;
+    const timeoutMs = Math.min(18_000, remaining);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const form = new FormData();
+      form.append("prompt", prompt.slice(0, 2000));
+      form.append("width", String(dims.width));
+      form.append("height", String(dims.height));
+      refImages.slice(0, 4).forEach((ref, idx) => {
+        const bytes = base64ToBytes(ref.base64);
+        form.append(`input_image_${idx}`, new Blob([bytes as BlobPart], { type: ref.mime }), `ref-${idx}.${ref.ext}`);
+      });
+      const formRes = new Response(form);
+      const contentType = formRes.headers.get("content-type") ?? "multipart/form-data";
+      const raw = await Promise.race([
+        ai.run("@cf/black-forest-labs/flux-2-klein-4b", {
+          multipart: { body: formRes.body, contentType },
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new ApiError(502, "PROVIDER_TIMEOUT", "Edge reference image model timed out.")),
+            timeoutMs,
+          );
+        }),
+      ]);
+      const base64 = await extractCloudflareAiImageBase64(raw);
+      if (base64 && !isFilteredOrBlankImage({}, base64).blocked) {
+        return { imageBase64: base64, modelUsed: "@cf/black-forest-labs/flux-2-klein-4b", width: dims.width, height: dims.height };
+      }
+    } catch (e) {
+      logEvent("llm", "warn", `Cloudflare Workers AI flux-2-klein-4b reference edit failed: ${e instanceof Error ? e.message : "error"}`);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    return null;
+  }
 
   for (const cfModel of CF_EDGE_IMAGE_MODELS) {
     const remaining = deadlineMs - Date.now();
@@ -1065,7 +1190,7 @@ async function generateImageViaCloudflareAi(
       ]);
       const base64 = await extractCloudflareAiImageBase64(raw);
       if (base64 && !isFilteredOrBlankImage({}, base64).blocked) {
-        return { imageBase64: base64, modelUsed: cfModel };
+        return { imageBase64: base64, modelUsed: cfModel, width: 1024, height: 1024 };
       }
     } catch (e) {
       logEvent("llm", "warn", `Cloudflare Workers AI ${cfModel} fallback failed: ${e instanceof Error ? e.message : "error"}`);
@@ -1076,9 +1201,184 @@ async function generateImageViaCloudflareAi(
   return null;
 }
 
+/** Calls NVIDIA NIM FLUX.1 Kontext dev with one reference image (free, open-weight). */
+async function postKontextOnce(
+  url: string,
+  provider: ProviderRecord,
+  prompt: string,
+  refImage: ParsedRefImage,
+  aspectRatio: DesignAspect,
+  dims: { width: number; height: number },
+  deadlineMs: number,
+  attemptMs: number,
+  maxAttempts = 2,
+): Promise<{ json: Record<string, unknown>; base64: string | null; blocked: boolean; reason?: string; width: number; height: number }> {
+  let lastErr: unknown;
+  for (let i = 0; i < maxAttempts; i++) {
+    const remaining = deadlineMs - Date.now();
+    if (remaining < 3_500) {
+      lastErr = lastErr ?? new ApiError(502, "PROVIDER_TIMEOUT", "Image editing ran out of time. Try again in a moment.");
+      break;
+    }
+    const thisTimeout = Math.min(attemptMs, Math.max(4_000, remaining));
+    const attemptStart = Date.now();
+    try {
+      const json = await post(
+        url,
+        provider,
+        {
+          prompt,
+          image: refImage.dataUri,
+          aspect_ratio: aspectRatio,
+          width: dims.width,
+          height: dims.height,
+          cfg_scale: 3.5,
+          seed: 0,
+          samples: 1,
+        },
+        thisTimeout,
+      );
+      const { base64 } = extractImageArtifact(json);
+      const check = isFilteredOrBlankImage(json, base64);
+      return { json, base64, blocked: check.blocked, reason: check.reason, width: dims.width, height: dims.height };
+    } catch (e) {
+      lastErr = e;
+      const retryable = e instanceof ApiError && (e.code === "PROVIDER_TIMEOUT" || e.code === "PROVIDER_BUSY" || e.code === "UPSTREAM_ERROR");
+      logEvent(
+        "llm",
+        "warn",
+        `FLUX Kontext attempt ${i + 1}/${maxAttempts} failed (${e instanceof ApiError ? e.code : "error"}) after ${Date.now() - attemptStart} ms`,
+        { aspectRatio, retryable },
+      );
+      if (!retryable) throw e;
+    }
+  }
+  throw lastErr ?? new ApiError(502, "PROVIDER_TIMEOUT", "Image editing did not finish in time. Try again in a moment.");
+}
+
+/** Calls Google Gemini image generation / editing (`gemini-nano-banana-2.1`) with workspace or server API key. */
+async function callGeminiImage(
+  model: RunnableModel,
+  provider: ProviderRecord,
+  prompt: string,
+  refImages: ParsedRefImage[],
+  aspectRatio: DesignAspect,
+  timeoutMs: number,
+): Promise<{ imageBase64: string; revisedPrompt?: string }> {
+  const apiKey = await requireProviderKey(provider, model);
+  const base = provider.mediaBaseUrl || provider.chatBaseUrl;
+  const path = model.endpointPath || `/models/${model.apiModelId}:generateContent`;
+  const url = `${base}${path}`;
+
+  const parts: Array<Record<string, unknown>> = [
+    ...refImages.slice(0, 4).map((ref) => ({ inlineData: { mimeType: ref.mime, data: ref.base64 } })),
+    { text: prompt },
+  ];
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          responseModalities: ["TEXT", "IMAGE"],
+          imageConfig: { aspectRatio },
+        },
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (e) {
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      throw new ApiError(502, "PROVIDER_TIMEOUT", "Google Gemini image generation timed out.");
+    }
+    throw Errors.upstream("Could not reach Google Gemini API.");
+  }
+
+  if (!res.ok) throw mapHttpError(res.status);
+  const json = (await res.json().catch(() => null)) as {
+    candidates?: Array<{
+      finishReason?: string;
+      content?: { parts?: Array<{ text?: string; inlineData?: { data?: string }; inline_data?: { data?: string } }> };
+    }>;
+  } | null;
+  const cand = json?.candidates?.[0];
+  const respParts = cand?.content?.parts ?? [];
+  for (const p of respParts) {
+    const data = p.inlineData?.data ?? p.inline_data?.data;
+    if (typeof data === "string" && data.length > 64) {
+      return { imageBase64: data.replace(/\s+/g, "") };
+    }
+  }
+  if (cand?.finishReason === "SAFETY" || cand?.finishReason === "IMAGE_SAFETY") {
+    throw new ApiError(422, "IMAGE_CONTENT_FILTERED", "Google Gemini's safety filter blocked this image request. Try phrasing the scene differently.");
+  }
+  throw Errors.upstream("Google Gemini did not return an image.");
+}
+
+/** Calls OpenAI GPT-Image-2.6 (`gpt-image-2.6-sunburst` / `gpt-image-2.6-flare`) via `/images/edits` or `/images/generations`. */
+async function callOpenAiImage(
+  model: RunnableModel,
+  provider: ProviderRecord,
+  prompt: string,
+  refImages: ParsedRefImage[],
+  aspectRatio: DesignAspect,
+  timeoutMs: number,
+): Promise<{ imageBase64: string; revisedPrompt?: string }> {
+  const apiKey = await requireProviderKey(provider, model);
+  const base = provider.mediaBaseUrl || provider.chatBaseUrl;
+  const size = openAiSize(aspectRatio);
+
+  let res: Response;
+  try {
+    if (refImages.length > 0) {
+      const form = new FormData();
+      form.append("model", model.apiModelId);
+      form.append("prompt", prompt);
+      form.append("size", size);
+      refImages.slice(0, 4).forEach((ref, idx) => {
+        const bytes = base64ToBytes(ref.base64);
+        form.append("image[]", new Blob([bytes as BlobPart], { type: ref.mime }), `reference-${idx}.${ref.ext}`);
+      });
+      res = await fetch(`${base}/images/edits`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${apiKey}` },
+        body: form,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } else {
+      res = await fetch(`${base}/images/generations`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+        body: JSON.stringify({ model: model.apiModelId, prompt, size }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    }
+  } catch (e) {
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      throw new ApiError(502, "PROVIDER_TIMEOUT", "OpenAI image generation timed out.");
+    }
+    throw Errors.upstream("Could not reach OpenAI API.");
+  }
+
+  if (!res.ok) throw mapHttpError(res.status);
+  const json = (await res.json().catch(() => null)) as {
+    data?: Array<{ b64_json?: string; revised_prompt?: string }>;
+  } | null;
+  const item = json?.data?.[0];
+  if (item?.b64_json && item.b64_json.length > 64) {
+    return { imageBase64: item.b64_json.replace(/\s+/g, ""), revisedPrompt: item.revised_prompt };
+  }
+  throw Errors.upstream("OpenAI did not return an image.");
+}
+
 interface ImageAttemptContext {
   rawPrompt: string;
   activePrompt: string;
+  refImages: ParsedRefImage[];
+  aspectRatio: DesignAspect;
+  remix: boolean;
   dims: { width: number; height: number };
   deadlineMs: number;
   attemptMs: number;
@@ -1094,14 +1394,96 @@ async function callImageCandidate(
   activePrompt: string;
   modelUsed: string;
   modelSlug: string;
-  source: "nvidia" | "vercel";
+  source: ModelSource;
   width?: number;
   height?: number;
 }> {
+  if (model.source === "google") {
+    const remaining = Math.max(5_000, ctx.deadlineMs - Date.now());
+    const out = await callGeminiImage(model, provider, ctx.activePrompt, ctx.refImages, ctx.aspectRatio, Math.min(ctx.attemptMs * 2, remaining));
+    return {
+      imageBase64: out.imageBase64,
+      activePrompt: out.revisedPrompt ?? ctx.activePrompt,
+      modelUsed: model.apiModelId,
+      modelSlug: model.slug,
+      source: model.source,
+      width: ctx.dims.width,
+      height: ctx.dims.height,
+    };
+  }
+
+  if (model.source === "openai") {
+    const remaining = Math.max(5_000, ctx.deadlineMs - Date.now());
+    const out = await callOpenAiImage(model, provider, ctx.activePrompt, ctx.refImages, ctx.aspectRatio, Math.min(ctx.attemptMs * 2, remaining));
+    return {
+      imageBase64: out.imageBase64,
+      activePrompt: out.revisedPrompt ?? ctx.activePrompt,
+      modelUsed: model.apiModelId,
+      modelSlug: model.slug,
+      source: model.source,
+      width: ctx.dims.width,
+      height: ctx.dims.height,
+    };
+  }
+
   const base = provider.mediaBaseUrl || provider.chatBaseUrl;
+  const isKontext = model.apiModelId.includes("kontext") || model.slug.includes("kontext");
   const isFlux = model.apiModelId.includes("flux") || (model.endpointPath ?? "").includes("/genai/");
   const path = model.endpointPath || (isFlux ? `/genai/${model.apiModelId}` : `/cosmos/${model.apiModelId}`);
   const url = `${base}${path}`;
+
+  if (isKontext) {
+    if (!ctx.refImages.length) {
+      throw new ApiError(400, "PROVIDER_MODEL", "FLUX.1 Kontext requires a reference photo.");
+    }
+    let activePrompt = ctx.activePrompt;
+    // Kontext accepts one reference image. When remixing with a new face photo (ref[0]=prev thumbnail, ref[1]=new portrait),
+    // pass the new portrait as `image` and fold a quick visual summary of the previous thumbnail into the prompt.
+    let primaryRef = ctx.refImages[0]!;
+    if (ctx.refImages.length > 1 && ctx.deadlineMs - Date.now() > 9_000) {
+      const secondary = ctx.remix ? ctx.refImages[0]! : ctx.refImages[1]!;
+      primaryRef = ctx.remix ? ctx.refImages[ctx.refImages.length - 1]! : ctx.refImages[0]!;
+      try {
+        const desc = await analyzeImage(
+          "In 2 crisp sentences, describe the background scene, game/art elements, colour palette, text layout and badges in this image (do not describe any person's face).",
+          secondary.dataUri,
+          { maxTokens: 120, temperature: 0.2, timeoutMs: 4_000 },
+        );
+        if (desc.text.trim().length > 15) {
+          activePrompt = `${activePrompt} Match this exact background layout and visual style: ${desc.text.trim()}`.slice(0, 2000);
+        }
+      } catch {
+        // Proceed with the primary reference photo even if VLM summary is busy.
+      }
+    }
+
+    let attempt = await postKontextOnce(url, provider, activePrompt, primaryRef, ctx.aspectRatio, ctx.dims, ctx.deadlineMs, Math.max(ctx.attemptMs, 16_000), ctx.maxAttempts);
+    if (attempt.blocked && ctx.deadlineMs - Date.now() > 7_000) {
+      logEvent("llm", "warn", `Kontext blocked (${attempt.reason ?? "FILTERED"}); rewriting scene description while preserving person`);
+      const rewritten = await enhanceImagePrompt(ctx.rawPrompt, "strict", Math.min(4_500, Math.max(2_500, ctx.deadlineMs - Date.now() - 5_000)));
+      if (rewritten && ctx.deadlineMs - Date.now() > 5_000) {
+        activePrompt = `Keep the exact person from the attached photo on the right side, well lit and sharp. ${rewritten} ${ctx.aspectRatio} thumbnail layout with clean bold typography.`.slice(0, 2000);
+        ctx.activePrompt = activePrompt;
+        attempt = await postKontextOnce(url, provider, activePrompt, primaryRef, ctx.aspectRatio, ctx.dims, ctx.deadlineMs, Math.max(ctx.attemptMs, 15_000), 1);
+      }
+    }
+    if (attempt.blocked || !attempt.base64) {
+      throw new ApiError(
+        422,
+        "IMAGE_CONTENT_FILTERED",
+        "The image model's safety filter blocked this prompt (trademarked brand names or copyrighted titles can trigger it). Try describing the theme and scene visually instead.",
+      );
+    }
+    return {
+      imageBase64: attempt.base64,
+      activePrompt,
+      modelUsed: model.apiModelId,
+      modelSlug: model.slug,
+      source: model.source,
+      width: attempt.width,
+      height: attempt.height,
+    };
+  }
 
   if (isFlux) {
     let activePrompt = ctx.activePrompt;
@@ -1165,8 +1547,11 @@ async function callImageCandidate(
 }
 
 /**
- * Text-to-image driven by Supabase `ai_providers` + `ai_models`, with multi-model fail-over and
- * Cloudflare Workers AI edge FLUX backup so `/imagine` still succeeds even if an upstream NIM endpoint stalls or 504s.
+ * Image generation & reference-photo editing driven by Supabase `ai_providers` + `ai_models`.
+ * - Free open-source stack runs first: NVIDIA FLUX.1 Kontext (reference photo) / FLUX 3 Image Klein (text-to-image),
+ *   followed by Cloudflare Workers AI FLUX.2 Klein 4B (multi-reference up to 4 photos) on edge.
+ * - Paid providers (Google Gemini "Nano Banana", OpenAI GPT Image 1) act as secondary fallbacks (or primary when explicitly
+ *   selected) ONLY when the workspace has saved an API key in Supabase `ai_provider_keys` (or server env).
  */
 export async function generateImage(
   model: RunnableModel,
@@ -1177,7 +1562,7 @@ export async function generateImage(
   revisedPrompt?: string;
   modelUsed?: string;
   modelSlug?: string;
-  source?: "nvidia" | "vercel";
+  source?: ModelSource;
   width?: number;
   height?: number;
   usedFallback?: boolean;
@@ -1186,107 +1571,182 @@ export async function generateImage(
   const cleanPrompt = prompt.trim().slice(0, 2000);
   if (!cleanPrompt) throw Errors.invalid("Describe the image you want to generate.");
 
+  const refImages = (opts.referenceImages ?? []).map(parseReferenceImage).filter((x): x is ParsedRefImage => Boolean(x)).slice(0, 4);
+  const hasRefs = refImages.length > 0;
+  const aspectRatio = pickAspectRatio(cleanPrompt, opts.aspectRatio);
+  const dims = pickImageDimensions(cleanPrompt, opts.aspectRatio);
+
   const noTokens: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
   const totalBudgetMs = Math.max(12_000, opts.maxBudgetMs ?? IMAGE_DEFAULT_BUDGET_MS);
   const totalDeadlineMs = startedAt + totalBudgetMs;
   const baseAttemptMs = Math.max(5_000, opts.attemptTimeoutMs ?? IMAGE_ATTEMPT_MS);
 
   const primary = await resolveModelFromDb(model);
-  const configuredFb = await getDbConfiguredFallback(primary.model.slug);
-  const otherActive = await getDbImageModels([
-    primary.model.slug,
-    ...(configuredFb ? [configuredFb.slug] : []),
-  ]);
+  // If the user explicitly picked a BYOK paid model with no API key configured, surface the clear unlock error immediately.
+  if (primary.provider.requiresUserKey) {
+    await requireProviderKey(primary.provider);
+  }
 
-  const candidates: Array<{ model: RunnableModel; provider: ProviderRecord }> = [];
+  const configuredFb = await getDbConfiguredFallback(primary.model.slug);
+  const otherActive = await getDbImageModels(
+    [primary.model.slug, ...(configuredFb ? [configuredFb.slug] : [])],
+    {
+      requireReferenceImage: hasRefs,
+      excludeReferenceOnly: !hasRefs,
+      onlyUsable: true,
+    },
+  );
+
+  const freeCandidates: Array<{ model: RunnableModel; provider: ProviderRecord }> = [];
+  const paidCandidates: Array<{ model: RunnableModel; provider: ProviderRecord }> = [];
   const seenSlugs = new Set<string>();
-  const pushCandidate = async (m: RunnableModel | null | undefined) => {
+
+  const pushCandidate = async (m: RunnableModel | null | undefined, preferFront = false) => {
     if (!m || seenSlugs.has(m.slug)) return;
     const resolved = m.slug === primary.model.slug ? primary : await resolveModelFromDb(m);
     if (seenSlugs.has(resolved.model.slug)) return;
     if (!resolved.provider.mediaBaseUrl && resolved.model.source !== "nvidia") return;
+    // Skip Kontext when there are no reference photos (NIM requires an input image).
+    if (!hasRefs && resolved.model.slug === "flux-1-kontext-dev") return;
+    // Skip text-only models when reference photos are provided.
+    if (hasRefs && (resolved.model.slug === "flux-3-image-klein" || resolved.model.slug === "flux-2-klein-4b" || resolved.model.slug === "flux-1-schnell" || resolved.model.slug === "cosmos3-nano")) {
+      return;
+    }
+    // Only include BYOK paid providers when this workspace/server has a key configured.
+    if (resolved.provider.requiresUserKey && !(await resolveProviderApiKey(resolved.provider))) {
+      return;
+    }
     seenSlugs.add(resolved.model.slug);
-    candidates.push(resolved);
+    if (resolved.provider.isPaid && !preferFront) {
+      paidCandidates.push(resolved);
+    } else if (preferFront) {
+      freeCandidates.unshift(resolved);
+    } else {
+      freeCandidates.push(resolved);
+    }
   };
 
-  await pushCandidate(primary.model);
+  // Explicit user-selected paid model runs first; otherwise free open-source stack runs before paid fallbacks.
+  const explicitPaid = Boolean(primary.provider.isPaid);
+  await pushCandidate(primary.model, explicitPaid);
   await pushCandidate(configuredFb);
   for (const alt of otherActive) {
     await pushCandidate(alt);
   }
 
   const hasEdgeFallback = Boolean(getCloudflareAi());
-  if (!candidates.length && !hasEdgeFallback) {
+  if (!freeCandidates.length && !paidCandidates.length && !hasEdgeFallback) {
     throw Errors.invalid("Image generation is not available for this model.");
   }
 
-  const dims = pickImageDimensions(cleanPrompt);
-  const activePrompt = await enhanceImagePrompt(
-    cleanPrompt,
-    "expand",
-    Math.min(4_500, Math.max(2_500, totalDeadlineMs - Date.now() - 8_000)),
-  );
+  const activePrompt = hasRefs
+    ? (opts.skipExpand
+        ? cleanPrompt
+        : buildDesignPrompt({
+            template: opts.promptTemplate,
+            input: cleanPrompt,
+            style: opts.style,
+            aspect: aspectRatio,
+            referenceCount: refImages.length,
+            remix: Boolean(opts.remix),
+          }))
+    : opts.skipExpand
+      ? cleanPrompt
+      : await enhanceImagePrompt(
+          cleanPrompt,
+          "expand",
+          Math.min(4_500, Math.max(2_500, totalDeadlineMs - Date.now() - 8_000)),
+        );
   const sharedCtx = { rawPrompt: cleanPrompt, activePrompt };
 
-  let lastErr: unknown = null;
-  for (let i = 0; i < candidates.length; i++) {
-    const remaining = totalDeadlineMs - Date.now();
-    if (remaining < 4_000) break;
+  const tryList = async (
+    list: Array<{ model: RunnableModel; provider: ProviderRecord }>,
+    hasMoreAfterList: boolean,
+  ): Promise<{
+    hit?: {
+      imageBase64: string;
+      revisedPrompt?: string;
+      modelUsed?: string;
+      modelSlug?: string;
+      source?: ModelSource;
+      width?: number;
+      height?: number;
+      usedFallback?: boolean;
+    };
+    lastErr?: unknown;
+  }> => {
+    let lastErr: unknown = null;
+    for (let i = 0; i < list.length; i++) {
+      const remaining = totalDeadlineMs - Date.now();
+      if (remaining < 4_000) break;
 
-    const cand = candidates[i]!;
-    const hasMoreAfterThis = i < candidates.length - 1 || hasEdgeFallback;
-    // Fail over quickly (single 10 s attempt) when healthy fallback models are waiting behind this candidate,
-    // so one stalled/504 endpoint never consumes the entire wall-clock budget.
-    const candAttemptMs = hasMoreAfterThis ? Math.min(baseAttemptMs, 10_000) : baseAttemptMs;
-    const candMaxAttempts = hasMoreAfterThis ? 1 : 2;
-    const candDeadlineMs = hasMoreAfterThis
-      ? Math.min(totalDeadlineMs - 4_000, Date.now() + candAttemptMs + 9_000)
-      : totalDeadlineMs;
+      const cand = list[i]!;
+      const hasMoreAfterThis = i < list.length - 1 || hasMoreAfterList;
+      const candAttemptMs = hasMoreAfterThis ? Math.min(baseAttemptMs, hasRefs ? 16_000 : 10_000) : baseAttemptMs;
+      const candMaxAttempts = hasMoreAfterThis ? 1 : 2;
+      const candDeadlineMs = hasMoreAfterThis
+        ? Math.min(totalDeadlineMs - 4_000, Date.now() + candAttemptMs + 9_000)
+        : totalDeadlineMs;
 
-    try {
-      const res = await callImageCandidate(cand.model, cand.provider, {
-        rawPrompt: sharedCtx.rawPrompt,
-        activePrompt: sharedCtx.activePrompt,
-        dims,
-        deadlineMs: Math.max(Date.now() + 4_000, candDeadlineMs),
-        attemptMs: candAttemptMs,
-        maxAttempts: candMaxAttempts,
-      });
-      meterNonBlocking(cand.model, "image", noTokens, startedAt);
-      const usedFallback = i > 0 || cand.model.slug !== model.slug;
-      return {
-        imageBase64: res.imageBase64,
-        ...(res.activePrompt !== cleanPrompt ? { revisedPrompt: res.activePrompt } : {}),
-        modelUsed: res.modelUsed,
-        modelSlug: res.modelSlug,
-        source: res.source,
-        width: res.width,
-        height: res.height,
-        ...(usedFallback ? { usedFallback: true } : {}),
-      };
-    } catch (e) {
-      lastErr = e;
-      if (e instanceof ApiError && e.code === "IMAGE_CONTENT_FILTERED") {
-        // Content safety block already ran strict + editorial prompt rewrites; don't retry unless edge FLUX can render the safe rewrite.
-        break;
-      }
-      const canFallback =
-        isFallbackableError(e) ||
-        (e instanceof ApiError && (e.code === "PROVIDER_NOT_CONFIGURED" || e.code === "PROVIDER_AUTH" || e.code === "PROVIDER_CREDITS"));
-      if (!canFallback) throw e;
-      if (i + 1 < candidates.length) {
-        logEvent(
-          "llm",
-          "warn",
-          `${cand.model.apiModelId} unavailable for image gen (${e instanceof ApiError ? e.code : "error"}), failing over to ${candidates[i + 1]!.model.apiModelId}`,
-        );
+      try {
+        const res = await callImageCandidate(cand.model, cand.provider, {
+          rawPrompt: sharedCtx.rawPrompt,
+          activePrompt: sharedCtx.activePrompt,
+          refImages,
+          aspectRatio,
+          remix: Boolean(opts.remix),
+          dims,
+          deadlineMs: Math.max(Date.now() + 4_000, candDeadlineMs),
+          attemptMs: candAttemptMs,
+          maxAttempts: candMaxAttempts,
+        });
+        meterNonBlocking(cand.model, "image", noTokens, startedAt);
+        const usedFallback = cand.model.slug !== model.slug;
+        return {
+          hit: {
+            imageBase64: res.imageBase64,
+            ...(res.activePrompt !== cleanPrompt ? { revisedPrompt: res.activePrompt } : {}),
+            modelUsed: res.modelUsed,
+            modelSlug: res.modelSlug,
+            source: res.source,
+            width: res.width,
+            height: res.height,
+            ...(usedFallback ? { usedFallback: true } : {}),
+          },
+        };
+      } catch (e) {
+        lastErr = e;
+        if (e instanceof ApiError && e.code === "PAID_SPEND_LIMIT_REACHED") throw e;
+        if (e instanceof ApiError && e.code === "IMAGE_CONTENT_FILTERED") {
+          // If a paid fallback (Gemini/OpenAI) is configured, allow failing over to it even if NVIDIA's strict filter blocked a game title!
+          if (!hasMoreAfterThis) break;
+          logEvent("llm", "warn", `${cand.model.apiModelId} content-filtered prompt; trying next available image engine`);
+          continue;
+        }
+        const canFallback =
+          isFallbackableError(e) ||
+          (e instanceof ApiError && (e.code === "PROVIDER_NOT_CONFIGURED" || e.code === "PROVIDER_AUTH" || e.code === "PROVIDER_CREDITS"));
+        if (!canFallback) throw e;
+        if (i + 1 < list.length) {
+          logEvent(
+            "llm",
+            "warn",
+            `${cand.model.apiModelId} unavailable for image gen (${e instanceof ApiError ? e.code : "error"}), failing over to ${list[i + 1]!.model.apiModelId}`,
+          );
+        }
       }
     }
-  }
+    return { lastErr };
+  };
 
-  // Last-resort edge GPU fallback on Cloudflare Workers AI (`env.AI`) if upstream NIM endpoints timed out or errored.
-  if (hasEdgeFallback && !(lastErr instanceof ApiError && lastErr.code === "IMAGE_CONTENT_FILTERED")) {
-    const edgeRes = await generateImageViaCloudflareAi(sharedCtx.activePrompt, totalDeadlineMs);
+  // Phase 1: Free open-source upstream models (or explicitly selected paid model).
+  const phase1 = await tryList(freeCandidates, hasEdgeFallback || paidCandidates.length > 0);
+  if (phase1.hit) return phase1.hit;
+  let lastErr: unknown = phase1.lastErr;
+
+  // Phase 2: Free Cloudflare Workers AI edge GPU (supports text-to-image AND up to 4 reference photos via FLUX.2 Klein 4B).
+  if (hasEdgeFallback && !(lastErr instanceof ApiError && lastErr.code === "IMAGE_CONTENT_FILTERED" && !paidCandidates.length)) {
+    const edgeRes = await generateImageViaCloudflareAi(sharedCtx.activePrompt, totalDeadlineMs, refImages, dims);
     if (edgeRes) {
       logEvent("llm", "info", `Recovered image generation via Cloudflare Workers AI (${edgeRes.modelUsed})`);
       meterNonBlocking(primary.model, "image", noTokens, startedAt);
@@ -1296,11 +1756,18 @@ export async function generateImage(
         modelUsed: edgeRes.modelUsed,
         modelSlug: primary.model.slug,
         source: primary.model.source,
-        width: 1024,
-        height: 1024,
+        width: edgeRes.width,
+        height: edgeRes.height,
         usedFallback: true,
       };
     }
+  }
+
+  // Phase 3: Secondary paid BYOK fallbacks (Google Gemini Nano Banana 2.1 -> OpenAI GPT-Image-2.6), only if user configured keys.
+  if (paidCandidates.length > 0) {
+    const phase3 = await tryList(paidCandidates, false);
+    if (phase3.hit) return phase3.hit;
+    if (phase3.lastErr) lastErr = phase3.lastErr;
   }
 
   throw lastErr ?? new ApiError(502, "PROVIDER_TIMEOUT", "Image generation did not finish in time. Try again in a moment.");
@@ -1330,11 +1797,12 @@ export async function decide(model: RunnableModel, input: string, question: stri
 export async function analyzeImage(
   prompt: string,
   imageDataUrl: string,
-  opts: { system?: string; maxTokens?: number; temperature?: number; timeoutMs?: number } = {},
-): Promise<{ text: string; usage: Usage; modelUsed?: string; modelSlug?: string; source?: "nvidia" | "vercel"; usedFallback?: boolean }> {
+  opts: { system?: string; maxTokens?: number; temperature?: number; timeoutMs?: number; preferredModel?: RunnableModel | null } = {},
+): Promise<{ text: string; usage: Usage; modelUsed?: string; modelSlug?: string; source?: ModelSource; usedFallback?: boolean }> {
   if (!imageDataUrl) throw Errors.invalid("Attach an image first and try again.");
   const visionModels = await getDbVisionModels();
-  if (!visionModels.length) throw Errors.upstream("No active vision model is configured in the model catalog.");
+  const primary = opts.preferredModel ?? visionModels[0];
+  if (!primary) throw Errors.upstream("No active vision model is configured in the model catalog.");
   const systemPrompt =
     opts.system?.trim() ||
     "You are a precise, thorough visual analyst. Examine the image carefully, read all visible text, numbers, labels, ticker symbols, dates, and chart trends accurately, and provide a well-structured, detailed analysis (using bold headings, bullet points, and Markdown tables when summarizing structured metrics). Never reply with 'unanswerable' or vague generic descriptions.";
@@ -1348,13 +1816,29 @@ export async function analyzeImage(
       ],
     },
   ];
-  return chat(visionModels[0]!, messages, {
-    temperature: opts.temperature ?? 0.25,
-    maxTokens: opts.maxTokens ?? 1536,
-    thinking: false,
-    timeoutMs: opts.timeoutMs ?? 20_000,
-    allowFallback: true,
-  });
+  try {
+    return await chat(primary, messages, {
+      temperature: opts.temperature ?? 0.25,
+      maxTokens: opts.maxTokens ?? 1536,
+      thinking: false,
+      timeoutMs: opts.timeoutMs ?? 22_000,
+      allowFallback: true,
+    });
+  } catch (err) {
+    // Never silently fall back when a paid model's monthly credit/spend limit was reached — surface the hard stop directly!
+    if (err instanceof ApiError && err.code === "PAID_SPEND_LIMIT_REACHED") throw err;
+    // If an agent's preferred multimodal model fails due to a transient provider issue, fall back to free vision model.
+    if (opts.preferredModel && visionModels[0] && visionModels[0].slug !== opts.preferredModel.slug) {
+      return chat(visionModels[0], messages, {
+        temperature: opts.temperature ?? 0.25,
+        maxTokens: opts.maxTokens ?? 1536,
+        thinking: false,
+        timeoutMs: opts.timeoutMs ?? 20_000,
+        allowFallback: true,
+      });
+    }
+    throw err;
+  }
 }
 
 /** Vision captioning / VQA helper. Routes legacy caption-only models via their DB-configured multimodal fallback. */

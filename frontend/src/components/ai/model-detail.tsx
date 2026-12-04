@@ -1,7 +1,7 @@
 "use client";
-import { ArrowLeftRight, ArrowRight, Bot, BrainCircuit, Check, CheckCircle2, Copy, ExternalLink, Layers, Play, ScrollText, Sparkles, Timer, Type, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Bot, BrainCircuit, Check, CheckCircle2, Copy, ExternalLink, KeyRound, Layers, Lock, Play, ScrollText, Sparkles, Timer, Type, X } from "lucide-react";
 import * as React from "react";
-import { canPowerAgent, type ModelDto } from "@backend/server/ai/model-catalog";
+import { canPowerAgent, isModelAvailable, type ModelDto } from "@backend/server/ai/model-catalog";
 import { FavoriteButton } from "@/components/ai/model-card";
 import { ProviderMark } from "@/components/ai/provider-mark";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +9,7 @@ import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { InfoTip } from "@/components/ui/tooltip";
 import { templateForModel } from "@/lib/agent-templates";
-import { apiRequest, availabilityLabel, formatDate, formatTokens, joinModalities, keyCapabilities, listModalities, quickStart, type Lang } from "@/lib/model-format";
+import { apiRequest, availabilityLabel, formatDate, formatModelPriceHint, formatTokens, joinModalities, keyCapabilities, listModalities, quickStart, sourceDisplayName, type Lang } from "@/lib/model-format";
 import { cn } from "@/lib/utils";
 
 const LANGS: { id: Lang; label: string }[] = [
@@ -81,15 +81,18 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-export function ModelDetail({ model, onClose, onToggleFavorite, className }: {
-  model: ModelDto; onClose?: () => void; onToggleFavorite: (m: ModelDto) => void; className?: string;
+export function ModelDetail({ model, onClose, onToggleFavorite, onConfigureKey, className }: {
+  model: ModelDto; onClose?: () => void; onToggleFavorite: (m: ModelDto) => void; onConfigureKey?: (source: ModelDto["source"]) => void; className?: string;
 }) {
   const [tab, setTab] = React.useState("overview");
   // A newly selected model starts on Overview.
   React.useEffect(() => setTab("overview"), [model.slug]);
-  const sourceLabel = model.source === "nvidia" ? "NVIDIA Build" : "Vercel AI Gateway";
+  const sourceLabel = sourceDisplayName(model.source);
   const req = apiRequest(model);
   const template = templateForModel(model.slug);
+  const locked = !isModelAvailable(model);
+  const priceHint = formatModelPriceHint(model);
+  const usesGoogleHeader = model.source === "google" && model.modelType === "image_generation";
 
   return (
     <div className={cn("@container space-y-4", className)}>
@@ -156,10 +159,44 @@ export function ModelDetail({ model, onClose, onToggleFavorite, className }: {
             <section aria-labelledby="avail-title" className="rounded-xl border border-border bg-surface-2/70 p-3">
               <h3 id="avail-title" className="mb-2 text-base font-bold">Model Availability</h3>
               <p className="flex items-center gap-2 text-sm">
-                <span className={cn("size-2.5 rounded-full", model.isFree ? "bg-success" : "bg-muted")} aria-hidden />
-                {model.isFree ? "Free Endpoint (Preview)" : model.source === "vercel" ? "Via Vercel AI Gateway (pricing varies)" : "Preview"}
-                <InfoTip content="Availability is set by the upstream provider and can change. You need a provider API key configured on the server to run it." />
+                <span
+                  className={cn(
+                    "size-2.5 shrink-0 rounded-full",
+                    model.providerKeyStatus === "invalid"
+                      ? "bg-danger"
+                      : locked || model.providerKeyStatus === "quota_exceeded"
+                        ? "bg-warning"
+                        : model.isFree || model.providerConfigured
+                          ? "bg-success"
+                          : "bg-muted",
+                  )}
+                  aria-hidden
+                />
+                <span>
+                  {model.providerKeyStatus === "invalid"
+                    ? `Invalid / revoked ${model.providerName} API key`
+                    : model.providerKeyStatus === "quota_exceeded"
+                      ? `${model.providerName} key hit quota / billing limit`
+                      : locked
+                        ? `Locked — add your ${model.providerName} API key`
+                        : model.requiresUserKey
+                          ? `Active · ${model.providerName} API key verified`
+                          : model.isFree
+                            ? "Free Endpoint (Preview)"
+                            : model.source === "vercel"
+                              ? "Via Vercel AI Gateway (pricing varies)"
+                              : "Preview"}
+                </span>
+                <InfoTip content={model.providerKeyMessage || (model.requiresUserKey ? "Paid BYOK provider: add and verify your own API key in Model Catalog (stored encrypted in Supabase) to unlock this model." : "Availability is set by the upstream provider and can change.")} />
               </p>
+              {model.requiresUserKey && model.providerKeyMessage && (
+                <p className="mt-1.5 text-xs text-muted">{model.providerKeyMessage}</p>
+              )}
+              {priceHint && (
+                <p className="mt-1.5 text-xs text-foreground/85">
+                  List pricing: <span className="font-semibold">{priceHint}</span> (track INR &amp; USD spend in Analytics)
+                </p>
+              )}
             </section>
             <section aria-labelledby="deploy-title" className="rounded-xl border border-border bg-surface-2/70 p-3">
               <h3 id="deploy-title" className="mb-2 text-base font-bold">Deployment Options</h3>
@@ -184,6 +221,7 @@ export function ModelDetail({ model, onClose, onToggleFavorite, className }: {
           {model.maxOutputTokens && <Row label="Max output">{model.maxOutputTokens.toLocaleString("en-US")} tokens</Row>}
           <Row label="Input">{listModalities(model.inputModalities)}</Row>
           <Row label="Output">{listModalities(model.outputModalities)}</Row>
+          {priceHint && <Row label="Est. Pricing">{priceHint}</Row>}
           <Row label="License">{model.license ?? "See provider"}</Row>
           <Row label="Released">{formatDate(model.releasedAt)}</Row>
           <Row label="Last updated">{formatDate(model.sourceUpdatedAt)}</Row>
@@ -196,7 +234,11 @@ export function ModelDetail({ model, onClose, onToggleFavorite, className }: {
           <dl>
             <Row label="Endpoint"><code className="break-all text-xs">POST {req.url}</code></Row>
             <Row label="Model"><code className="text-xs">{model.apiModelId}</code></Row>
-            <Row label="Auth"><code className="text-xs">Authorization: Bearer ${"{"}{req.keyName}{"}"}</code></Row>
+            <Row label="Auth">
+              <code className="text-xs">
+                {usesGoogleHeader ? `x-goog-api-key: $${"{"}${req.keyName}${"}"}` : `Authorization: Bearer $${"{"}${req.keyName}${"}"}`}
+              </code>
+            </Row>
           </dl>
           <a href={model.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-lavender hover:underline">
             Open the {sourceLabel} page <ExternalLink className="size-3.5" aria-hidden />
@@ -205,15 +247,29 @@ export function ModelDetail({ model, onClose, onToggleFavorite, className }: {
       )}
       {tab === "playground" && (
         <div className="rounded-xl border border-primary/40 bg-primary/10 p-5 text-center">
-          <Play className="mx-auto size-8 text-lavender" aria-hidden />
-          <p className="mt-2 text-sm text-foreground/80">Send prompts to {model.name} and see its answers, token usage and latency.</p>
-          <ButtonLink href={`/ai/playground?model=${encodeURIComponent(model.slug)}`} className="mt-3">Open in Playground <ArrowRight className="size-4" aria-hidden /></ButtonLink>
+          {locked ? (
+            <>
+              <Lock className="mx-auto size-8 text-warn" aria-hidden />
+              <p className="mt-2 text-sm text-foreground/85">Add your {model.providerName} API key to unlock {model.name} in Playground and Telegram bots.</p>
+              {onConfigureKey && <Button className="mt-3" onClick={() => onConfigureKey(model.source)}><KeyRound className="size-4" aria-hidden />Add {model.providerName} API Key</Button>}
+            </>
+          ) : (
+            <>
+              <Play className="mx-auto size-8 text-lavender" aria-hidden />
+              <p className="mt-2 text-sm text-foreground/80">Send prompts to {model.name} and see its answers, token usage and latency.</p>
+              <ButtonLink href={`/ai/playground?model=${encodeURIComponent(model.slug)}`} className="mt-3">Open in Playground <ArrowRight className="size-4" aria-hidden /></ButtonLink>
+            </>
+          )}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <ButtonLink href={`/ai/playground?model=${encodeURIComponent(model.slug)}`} size="sm"><Play className="size-4" aria-hidden />Try in Playground</ButtonLink>
-        {template && <ButtonLink href={`/bots/new?type=ai&template=${template.id}`} variant="subtle" size="sm"><Sparkles className="size-4" aria-hidden />Template: {template.name}</ButtonLink>}
-        {canPowerAgent(model) && <ButtonLink href={`/bots/new?type=ai&model=${encodeURIComponent(model.slug)}`} variant="subtle" size="sm"><Bot className="size-4" aria-hidden />Use in an AI Agent Bot</ButtonLink>}
+        {locked && onConfigureKey ? (
+          <Button size="sm" onClick={() => onConfigureKey(model.source)}><KeyRound className="size-4" aria-hidden />Add {model.providerName} API Key</Button>
+        ) : (
+          <ButtonLink href={`/ai/playground?model=${encodeURIComponent(model.slug)}`} size="sm"><Play className="size-4" aria-hidden />Try in Playground</ButtonLink>
+        )}
+        {!locked && template && <ButtonLink href={`/bots/new?type=ai&template=${template.id}`} variant="subtle" size="sm"><Sparkles className="size-4" aria-hidden />Template: {template.name}</ButtonLink>}
+        {!locked && canPowerAgent(model) && <ButtonLink href={`/bots/new?type=ai&model=${encodeURIComponent(model.slug)}`} variant="subtle" size="sm"><Bot className="size-4" aria-hidden />Use in an AI Agent Bot</ButtonLink>}
         <a href={model.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold transition hover:border-lavender/60">
           <ExternalLink className="size-3.5" aria-hidden />View on {sourceLabel}
         </a>

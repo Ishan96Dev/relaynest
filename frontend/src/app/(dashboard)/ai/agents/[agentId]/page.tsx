@@ -6,7 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { isSupabaseConfigured } from "@backend/lib/env/public";
 import { uuid } from "@backend/lib/validation/schemas";
 import { requireAuth } from "@backend/server/auth/context";
-import { canPowerAgent } from "@backend/server/ai/model-catalog";
+import { canPowerAgent, isModelAvailable } from "@backend/server/ai/model-catalog";
 import { getAiAgent, listKnowledge } from "@backend/server/services/ai-agents";
 import { listModels } from "@backend/server/services/ai-models";
 
@@ -38,7 +38,14 @@ export default async function EditAiAgentPage({ params, searchParams }: { params
           )}
         </div>
       </div>
-      <AiAgentWizard demo={false} models={models.filter(canPowerAgent)} imageModels={models.filter((m) => m.modelType === "image_generation")} preselectModel={null} initial={{ ...agent, knowledge }} initialStep={requested ?? (agent.botId ? 1 : 0)} />
+      <AiAgentWizard
+        demo={false}
+        models={models.filter((m) => canPowerAgent(m) && (isModelAvailable(m) || m.slug === agent.modelSlug))}
+        imageModels={models.filter((m) => m.modelType === "image_generation" && (isModelAvailable(m) || m.slug === agent.imageModelSlug))}
+        preselectModel={null}
+        initial={{ ...agent, knowledge }}
+        initialStep={requested ?? (agent.botId ? 1 : 0)}
+      />
     </div>
   );
 }

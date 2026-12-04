@@ -13,7 +13,7 @@ describe("model catalog seed", () => {
 
   it("only uses values the database constraints allow", () => {
     for (const m of MODEL_CATALOG) {
-      expect(["nvidia", "vercel"]).toContain(m.source);
+      expect(["nvidia", "vercel", "google", "openai"]).toContain(m.source);
       expect(["chat", "multimodal", "embedding", "image_generation", "evaluation"]).toContain(m.modelType);
       expect(m.inputModalities.length > 0).toBe(true);
       expect(m.outputModalities.length > 0).toBe(true);
