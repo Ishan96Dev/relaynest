@@ -2,1449 +2,1624 @@
   {
     "id": "intro",
     "title": "Meet RelayNest",
-    "text": "Welcome to RelayNest \u2014 your all-in-one workspace to build, automate, and manage powerful Telegram bots without writing a single line of code.",
+    "text": "Welcome to RelayNest \u2014 your all-in-one workspace to build, automate, and manage Telegram bots and AI agents with Google sign-in, OpenAI, Gemini, and NVIDIA models.",
     "audioFile": "audio/vo-intro.mp3",
-    "durationMs": 9120,
+    "durationMs": 10632,
     "words": [
       {
         "text": "Welcome",
-        "startMs": 109,
-        "endMs": 522
+        "startMs": 100,
+        "endMs": 500
       },
       {
         "text": "to",
-        "startMs": 522,
-        "endMs": 667
+        "startMs": 500,
+        "endMs": 580
       },
       {
         "text": "RelayNest",
-        "startMs": 667,
-        "endMs": 1419
+        "startMs": 573,
+        "endMs": 1240
       },
       {
         "text": "your",
-        "startMs": 1626,
-        "endMs": 1808
+        "startMs": 1459,
+        "endMs": 1593
       },
       {
         "text": "all-in-one",
-        "startMs": 1808,
-        "endMs": 2415
+        "startMs": 1593,
+        "endMs": 2030
       },
       {
         "text": "workspace",
-        "startMs": 2415,
-        "endMs": 3095
+        "startMs": 2030,
+        "endMs": 2551
       },
       {
         "text": "to",
-        "startMs": 3095,
-        "endMs": 3301
+        "startMs": 2551,
+        "endMs": 2649
       },
       {
         "text": "build",
-        "startMs": 3301,
-        "endMs": 3677
+        "startMs": 2649,
+        "endMs": 2965
       },
       {
         "text": "automate",
-        "startMs": 3920,
-        "endMs": 4442
+        "startMs": 3280,
+        "endMs": 3705
       },
       {
         "text": "and",
-        "startMs": 4684,
-        "endMs": 4842
+        "startMs": 4081,
+        "endMs": 4178
       },
       {
         "text": "manage",
-        "startMs": 4842,
-        "endMs": 5231
-      },
-      {
-        "text": "powerful",
-        "startMs": 5231,
-        "endMs": 5740
+        "startMs": 4178,
+        "endMs": 4530
       },
       {
         "text": "Telegram",
-        "startMs": 5740,
-        "endMs": 6214
+        "startMs": 4530,
+        "endMs": 5027
       },
       {
         "text": "bots",
-        "startMs": 6214,
-        "endMs": 6590
+        "startMs": 5027,
+        "endMs": 5343
       },
       {
-        "text": "without",
-        "startMs": 6590,
-        "endMs": 7063
+        "text": "and",
+        "startMs": 5343,
+        "endMs": 5464
       },
       {
-        "text": "writing",
-        "startMs": 7063,
-        "endMs": 7488
+        "text": "AI",
+        "startMs": 5464,
+        "endMs": 5865
       },
       {
-        "text": "a",
-        "startMs": 7488,
-        "endMs": 7568
+        "text": "agents",
+        "startMs": 5865,
+        "endMs": 6326
       },
       {
-        "text": "single",
-        "startMs": 7549,
-        "endMs": 7998
+        "text": "with",
+        "startMs": 6326,
+        "endMs": 6459
       },
       {
-        "text": "line",
-        "startMs": 7998,
-        "endMs": 8265
+        "text": "Google",
+        "startMs": 6459,
+        "endMs": 6799
       },
       {
-        "text": "of",
-        "startMs": 8265,
-        "endMs": 8374
+        "text": "sign-in",
+        "startMs": 6799,
+        "endMs": 7297
       },
       {
-        "text": "code",
-        "startMs": 8374,
-        "endMs": 8762
+        "text": "OpenAI",
+        "startMs": 7673,
+        "endMs": 8256
+      },
+      {
+        "text": "Gemini",
+        "startMs": 8547,
+        "endMs": 8984
+      },
+      {
+        "text": "and",
+        "startMs": 9202,
+        "endMs": 9360
+      },
+      {
+        "text": "NVIDIA",
+        "startMs": 9360,
+        "endMs": 9797
+      },
+      {
+        "text": "models",
+        "startMs": 9797,
+        "endMs": 10270
       }
     ]
   },
   {
     "id": "dashboard",
-    "title": "Overview & Notifications",
-    "text": "Start on your live Overview dashboard. Track active bots, incoming messages, quick shortcuts, and instant notifications from your header bell in one clean view.",
+    "title": "Overview & Cross-Device Alerts",
+    "text": "Start on your live Overview dashboard. Track active bots, incoming messages, and instant alerts through your header bell, email, and native Windows, Android 16, and iOS browser notifications.",
     "audioFile": "audio/vo-dashboard.mp3",
-    "durationMs": 9888,
+    "durationMs": 12240,
     "words": [
       {
         "text": "Start",
-        "startMs": 109,
-        "endMs": 388
+        "startMs": 100,
+        "endMs": 488
       },
       {
         "text": "on",
-        "startMs": 388,
-        "endMs": 510
+        "startMs": 488,
+        "endMs": 598
       },
       {
         "text": "your",
-        "startMs": 510,
-        "endMs": 631
+        "startMs": 598,
+        "endMs": 707
       },
       {
         "text": "live",
-        "startMs": 631,
-        "endMs": 1165
+        "startMs": 707,
+        "endMs": 1095
       },
       {
         "text": "Overview",
-        "startMs": 1165,
-        "endMs": 1517
+        "startMs": 1095,
+        "endMs": 1484
       },
       {
         "text": "dashboard",
-        "startMs": 1517,
-        "endMs": 2100
+        "startMs": 1484,
+        "endMs": 2042
       },
       {
         "text": "Track",
-        "startMs": 2500,
-        "endMs": 2791
+        "startMs": 2392,
+        "endMs": 2756
       },
       {
         "text": "active",
-        "startMs": 2791,
-        "endMs": 3131
+        "startMs": 2756,
+        "endMs": 3120
       },
       {
         "text": "bots",
-        "startMs": 3131,
-        "endMs": 3592
+        "startMs": 3120,
+        "endMs": 3472
       },
       {
         "text": "incoming",
-        "startMs": 3847,
-        "endMs": 4345
+        "startMs": 3715,
+        "endMs": 4116
       },
       {
         "text": "messages",
-        "startMs": 4345,
-        "endMs": 4940
-      },
-      {
-        "text": "quick",
-        "startMs": 5109,
-        "endMs": 5352
-      },
-      {
-        "text": "shortcuts",
-        "startMs": 5352,
-        "endMs": 6056
+        "startMs": 4116,
+        "endMs": 4711
       },
       {
         "text": "and",
-        "startMs": 6262,
-        "endMs": 6432
+        "startMs": 4904,
+        "endMs": 5050
       },
       {
         "text": "instant",
-        "startMs": 6432,
-        "endMs": 6772
+        "startMs": 5050,
+        "endMs": 5366
       },
       {
-        "text": "notifications",
-        "startMs": 6772,
-        "endMs": 7500
+        "text": "alerts",
+        "startMs": 5366,
+        "endMs": 5730
       },
       {
-        "text": "from",
-        "startMs": 7500,
-        "endMs": 7658
+        "text": "through",
+        "startMs": 5730,
+        "endMs": 5839
       },
       {
         "text": "your",
-        "startMs": 7658,
-        "endMs": 7791
+        "startMs": 5839,
+        "endMs": 5960
       },
       {
         "text": "header",
-        "startMs": 7791,
-        "endMs": 8046
+        "startMs": 5960,
+        "endMs": 6239
       },
       {
         "text": "bell",
-        "startMs": 8046,
-        "endMs": 8337
+        "startMs": 6239,
+        "endMs": 6457
       },
       {
-        "text": "in",
-        "startMs": 8568,
-        "endMs": 8714
+        "text": "email",
+        "startMs": 6798,
+        "endMs": 7174
       },
       {
-        "text": "one",
-        "startMs": 8714,
-        "endMs": 8956
+        "text": "and",
+        "startMs": 7489,
+        "endMs": 7586
       },
       {
-        "text": "clean",
-        "startMs": 8956,
-        "endMs": 9235
+        "text": "native",
+        "startMs": 7586,
+        "endMs": 7878
       },
       {
-        "text": "view",
-        "startMs": 9235,
-        "endMs": 9526
+        "text": "Windows",
+        "startMs": 7878,
+        "endMs": 8388
+      },
+      {
+        "text": "Android",
+        "startMs": 8642,
+        "endMs": 9043
+      },
+      {
+        "text": "16",
+        "startMs": 9043,
+        "endMs": 9613
+      },
+      {
+        "text": "and",
+        "startMs": 9989,
+        "endMs": 10111
+      },
+      {
+        "text": "iOS",
+        "startMs": 10111,
+        "endMs": 10572
+      },
+      {
+        "text": "browser",
+        "startMs": 10572,
+        "endMs": 10997
+      },
+      {
+        "text": "notifications",
+        "startMs": 10997,
+        "endMs": 11883
       }
     ]
   },
   {
     "id": "telegram",
     "title": "My Bots & Two-Way Sync",
-    "text": "Inside My Bots, connect your Telegram bot in seconds. RelayNest syncs your bot profile automatically, stays in lockstep with Telegram, and records created or deleted bot history.",
+    "text": "Inside My Bots, connect your Telegram bot in seconds. RelayNest syncs your bot profile automatically, stays in lockstep with Telegram, and records full bot lifecycle history.",
     "audioFile": "audio/vo-telegram.mp3",
-    "durationMs": 11376,
+    "durationMs": 10440,
     "words": [
       {
         "text": "Inside",
-        "startMs": 97,
-        "endMs": 473
+        "startMs": 100,
+        "endMs": 561
       },
       {
         "text": "My",
-        "startMs": 473,
-        "endMs": 619
+        "startMs": 561,
+        "endMs": 695
       },
       {
         "text": "Bots",
-        "startMs": 619,
-        "endMs": 1141
+        "startMs": 695,
+        "endMs": 1192
       },
       {
         "text": "connect",
-        "startMs": 1347,
-        "endMs": 1650
+        "startMs": 1192,
+        "endMs": 1556
       },
       {
         "text": "your",
-        "startMs": 1650,
-        "endMs": 1760
+        "startMs": 1556,
+        "endMs": 1641
       },
       {
         "text": "Telegram",
-        "startMs": 1760,
-        "endMs": 2233
+        "startMs": 1641,
+        "endMs": 2175
       },
       {
         "text": "bot",
-        "startMs": 2233,
-        "endMs": 2500
+        "startMs": 2175,
+        "endMs": 2345
       },
       {
         "text": "in",
-        "startMs": 2500,
-        "endMs": 2597
+        "startMs": 2345,
+        "endMs": 2442
       },
       {
         "text": "seconds",
-        "startMs": 2597,
-        "endMs": 3204
+        "startMs": 2442,
+        "endMs": 2976
       },
       {
         "text": "RelayNest",
-        "startMs": 3616,
-        "endMs": 4260
+        "startMs": 3327,
+        "endMs": 3946
       },
       {
         "text": "syncs",
-        "startMs": 4260,
-        "endMs": 4624
+        "startMs": 3946,
+        "endMs": 4213
       },
       {
         "text": "your",
-        "startMs": 4624,
-        "endMs": 4757
+        "startMs": 4213,
+        "endMs": 4310
       },
       {
         "text": "bot",
-        "startMs": 4757,
-        "endMs": 5036
+        "startMs": 4310,
+        "endMs": 4504
       },
       {
         "text": "profile",
-        "startMs": 5036,
-        "endMs": 5631
+        "startMs": 4504,
+        "endMs": 5086
       },
       {
         "text": "automatically",
-        "startMs": 5631,
-        "endMs": 6359
+        "startMs": 5086,
+        "endMs": 5766
       },
       {
         "text": "stays",
-        "startMs": 6638,
-        "endMs": 6990
+        "startMs": 6142,
+        "endMs": 6482
       },
       {
         "text": "in",
-        "startMs": 6990,
-        "endMs": 7112
+        "startMs": 6482,
+        "endMs": 6591
       },
       {
         "text": "lockstep",
-        "startMs": 7112,
-        "endMs": 7621
+        "startMs": 6591,
+        "endMs": 7089
       },
       {
         "text": "with",
-        "startMs": 7621,
-        "endMs": 7755
+        "startMs": 7089,
+        "endMs": 7198
       },
       {
         "text": "Telegram",
-        "startMs": 7755,
-        "endMs": 8301
+        "startMs": 7198,
+        "endMs": 7793
       },
       {
         "text": "and",
-        "startMs": 8665,
-        "endMs": 8786
+        "startMs": 8181,
+        "endMs": 8278
       },
       {
         "text": "records",
-        "startMs": 8786,
-        "endMs": 9150
+        "startMs": 8278,
+        "endMs": 8642
       },
       {
-        "text": "created",
-        "startMs": 9150,
-        "endMs": 9782
-      },
-      {
-        "text": "or",
-        "startMs": 9782,
-        "endMs": 9891
-      },
-      {
-        "text": "deleted",
-        "startMs": 9891,
-        "endMs": 10364
+        "text": "full",
+        "startMs": 8642,
+        "endMs": 8836
       },
       {
         "text": "bot",
-        "startMs": 10364,
-        "endMs": 10558
+        "startMs": 8836,
+        "endMs": 9031
+      },
+      {
+        "text": "lifecycle",
+        "startMs": 9031,
+        "endMs": 9613
       },
       {
         "text": "history",
-        "startMs": 10558,
-        "endMs": 11019
+        "startMs": 9613,
+        "endMs": 10086
       }
     ]
   },
   {
     "id": "manageBot",
-    "title": "Manage & Edit Bot",
-    "text": "Open any bot to edit its name, photo, slash commands, and welcome or fallback replies \u2014 every update syncs smoothly to Telegram with a live test console built right in.",
+    "title": "Commands & Auto-Fill",
+    "text": "Customize every bot's profile, slash commands, and replies. Smart command auto-fill for slash describe, slash O C R, and slash thumbnail even reads uploaded photos to draft prompts automatically.",
     "audioFile": "audio/vo-manageBot.mp3",
-    "durationMs": 11112,
+    "durationMs": 12744,
     "words": [
       {
-        "text": "Open",
-        "startMs": 97,
-        "endMs": 376
-      },
-      {
-        "text": "any",
-        "startMs": 376,
-        "endMs": 583
-      },
-      {
-        "text": "bot",
-        "startMs": 583,
-        "endMs": 922
-      },
-      {
-        "text": "to",
-        "startMs": 922,
-        "endMs": 1068
-      },
-      {
-        "text": "edit",
-        "startMs": 1068,
-        "endMs": 1323
-      },
-      {
-        "text": "its",
-        "startMs": 1323,
-        "endMs": 1493
-      },
-      {
-        "text": "name",
-        "startMs": 1493,
-        "endMs": 1918
-      },
-      {
-        "text": "photo",
-        "startMs": 2197,
-        "endMs": 2682
-      },
-      {
-        "text": "slash",
-        "startMs": 2876,
-        "endMs": 3228
-      },
-      {
-        "text": "commands",
-        "startMs": 3228,
-        "endMs": 3847
-      },
-      {
-        "text": "and",
-        "startMs": 4090,
-        "endMs": 4248
-      },
-      {
-        "text": "welcome",
-        "startMs": 4248,
-        "endMs": 4733
-      },
-      {
-        "text": "or",
-        "startMs": 4733,
-        "endMs": 4830
-      },
-      {
-        "text": "fallback",
-        "startMs": 4830,
-        "endMs": 5352
-      },
-      {
-        "text": "replies",
-        "startMs": 5352,
-        "endMs": 5886
+        "text": "Customize",
+        "startMs": 100,
+        "endMs": 731
       },
       {
         "text": "every",
-        "startMs": 6177,
-        "endMs": 6444
+        "startMs": 731,
+        "endMs": 974
       },
       {
-        "text": "update",
-        "startMs": 6444,
-        "endMs": 6833
+        "text": "bot's",
+        "startMs": 974,
+        "endMs": 1253
       },
       {
-        "text": "syncs",
-        "startMs": 6833,
-        "endMs": 7209
+        "text": "profile",
+        "startMs": 1253,
+        "endMs": 1872
       },
       {
-        "text": "smoothly",
-        "startMs": 7209,
-        "endMs": 7706
+        "text": "slash",
+        "startMs": 2175,
+        "endMs": 2491
+      },
+      {
+        "text": "commands",
+        "startMs": 2491,
+        "endMs": 3025
+      },
+      {
+        "text": "and",
+        "startMs": 3207,
+        "endMs": 3328
+      },
+      {
+        "text": "replies",
+        "startMs": 3328,
+        "endMs": 3995
+      },
+      {
+        "text": "Smart",
+        "startMs": 4346,
+        "endMs": 4747
+      },
+      {
+        "text": "command",
+        "startMs": 4747,
+        "endMs": 5099
+      },
+      {
+        "text": "auto-fill",
+        "startMs": 5099,
+        "endMs": 5608
+      },
+      {
+        "text": "for",
+        "startMs": 5608,
+        "endMs": 5766
+      },
+      {
+        "text": "slash",
+        "startMs": 5766,
+        "endMs": 6118
+      },
+      {
+        "text": "describe",
+        "startMs": 6118,
+        "endMs": 6628
+      },
+      {
+        "text": "slash",
+        "startMs": 6895,
+        "endMs": 7332
+      },
+      {
+        "text": "O",
+        "startMs": 7332,
+        "endMs": 7441
+      },
+      {
+        "text": "C",
+        "startMs": 7441,
+        "endMs": 7744
+      },
+      {
+        "text": "R",
+        "startMs": 7744,
+        "endMs": 8072
+      },
+      {
+        "text": "and",
+        "startMs": 8315,
+        "endMs": 8412
+      },
+      {
+        "text": "slash",
+        "startMs": 8412,
+        "endMs": 8812
+      },
+      {
+        "text": "thumbnail",
+        "startMs": 8812,
+        "endMs": 9346
+      },
+      {
+        "text": "even",
+        "startMs": 9346,
+        "endMs": 9589
+      },
+      {
+        "text": "reads",
+        "startMs": 9589,
+        "endMs": 9904
+      },
+      {
+        "text": "uploaded",
+        "startMs": 9904,
+        "endMs": 10317
+      },
+      {
+        "text": "photos",
+        "startMs": 10317,
+        "endMs": 10778
       },
       {
         "text": "to",
-        "startMs": 7706,
-        "endMs": 7816
+        "startMs": 10778,
+        "endMs": 10875
       },
       {
-        "text": "Telegram",
-        "startMs": 7816,
-        "endMs": 8399
+        "text": "draft",
+        "startMs": 10875,
+        "endMs": 11300
       },
       {
-        "text": "with",
-        "startMs": 8580,
-        "endMs": 8714
+        "text": "prompts",
+        "startMs": 11300,
+        "endMs": 11676
       },
       {
-        "text": "a",
-        "startMs": 8714,
-        "endMs": 8794
-      },
-      {
-        "text": "live",
-        "startMs": 8762,
-        "endMs": 9199
-      },
-      {
-        "text": "test",
-        "startMs": 9199,
-        "endMs": 9490
-      },
-      {
-        "text": "console",
-        "startMs": 9490,
-        "endMs": 9976
-      },
-      {
-        "text": "built",
-        "startMs": 9976,
-        "endMs": 10316
-      },
-      {
-        "text": "right",
-        "startMs": 10316,
-        "endMs": 10546
-      },
-      {
-        "text": "in",
-        "startMs": 10546,
-        "endMs": 10752
+        "text": "automatically",
+        "startMs": 11676,
+        "endMs": 12380
       }
     ]
   },
   {
     "id": "templates",
-    "title": "Bot Templates",
-    "text": "Want to launch even faster? Pick ready-made templates for Customer Support, smart FAQs, community welcomes, notifications, and lead capture.",
+    "title": "Bot & Creative Studios",
+    "text": "Launch faster with templates for Customer Support, FAQs, market research, and Creative Studios \u2014 upload a reference photo to generate YouTube thumbnails, posters, and slash remix edits.",
     "audioFile": "audio/vo-templates.mp3",
-    "durationMs": 8976,
+    "durationMs": 11352,
     "words": [
       {
-        "text": "Want",
-        "startMs": 97,
-        "endMs": 218
-      },
-      {
-        "text": "to",
-        "startMs": 218,
-        "endMs": 298
-      },
-      {
-        "text": "launch",
-        "startMs": 279,
-        "endMs": 570
-      },
-      {
-        "text": "even",
-        "startMs": 570,
-        "endMs": 752
+        "text": "Launch",
+        "startMs": 100,
+        "endMs": 428
       },
       {
         "text": "faster",
-        "startMs": 752,
-        "endMs": 1213
+        "startMs": 428,
+        "endMs": 840
       },
       {
-        "text": "Pick",
-        "startMs": 1638,
-        "endMs": 1845
-      },
-      {
-        "text": "ready-made",
-        "startMs": 1845,
-        "endMs": 2294
+        "text": "with",
+        "startMs": 840,
+        "endMs": 986
       },
       {
         "text": "templates",
-        "startMs": 2294,
-        "endMs": 2682
+        "startMs": 986,
+        "endMs": 1374
       },
       {
         "text": "for",
-        "startMs": 2682,
-        "endMs": 2828
+        "startMs": 1374,
+        "endMs": 1520
       },
       {
         "text": "Customer",
-        "startMs": 2828,
-        "endMs": 3252
+        "startMs": 1520,
+        "endMs": 1908
       },
       {
         "text": "Support",
-        "startMs": 3252,
-        "endMs": 3750
-      },
-      {
-        "text": "smart",
-        "startMs": 4041,
-        "endMs": 4393
+        "startMs": 1908,
+        "endMs": 2369
       },
       {
         "text": "FAQs",
-        "startMs": 4393,
-        "endMs": 5170
+        "startMs": 2758,
+        "endMs": 3389
       },
       {
-        "text": "community",
-        "startMs": 5388,
-        "endMs": 5825
+        "text": "market",
+        "startMs": 3547,
+        "endMs": 3886
       },
       {
-        "text": "welcomes",
-        "startMs": 5825,
-        "endMs": 6408
-      },
-      {
-        "text": "notifications",
-        "startMs": 6602,
-        "endMs": 7512
+        "text": "research",
+        "startMs": 3886,
+        "endMs": 4371
       },
       {
         "text": "and",
-        "startMs": 7718,
-        "endMs": 7876
+        "startMs": 4602,
+        "endMs": 4700
       },
       {
-        "text": "lead",
-        "startMs": 7876,
-        "endMs": 8107
+        "text": "Creative",
+        "startMs": 4700,
+        "endMs": 5124
       },
       {
-        "text": "capture",
-        "startMs": 8107,
-        "endMs": 8617
+        "text": "Studios",
+        "startMs": 5124,
+        "endMs": 5779
+      },
+      {
+        "text": "upload",
+        "startMs": 6095,
+        "endMs": 6386
+      },
+      {
+        "text": "a",
+        "startMs": 6386,
+        "endMs": 6466
+      },
+      {
+        "text": "reference",
+        "startMs": 6435,
+        "endMs": 6811
+      },
+      {
+        "text": "photo",
+        "startMs": 6811,
+        "endMs": 7102
+      },
+      {
+        "text": "to",
+        "startMs": 7102,
+        "endMs": 7224
+      },
+      {
+        "text": "generate",
+        "startMs": 7224,
+        "endMs": 7685
+      },
+      {
+        "text": "YouTube",
+        "startMs": 7685,
+        "endMs": 8073
+      },
+      {
+        "text": "thumbnails",
+        "startMs": 8073,
+        "endMs": 8643
+      },
+      {
+        "text": "posters",
+        "startMs": 8838,
+        "endMs": 9481
+      },
+      {
+        "text": "and",
+        "startMs": 9687,
+        "endMs": 9821
+      },
+      {
+        "text": "slash",
+        "startMs": 9821,
+        "endMs": 10209
+      },
+      {
+        "text": "remix",
+        "startMs": 10209,
+        "endMs": 10598
+      },
+      {
+        "text": "edits",
+        "startMs": 10598,
+        "endMs": 10986
       }
     ]
   },
   {
     "id": "workflow",
     "title": "Visual Automations",
-    "text": "Design custom bot flows visually inside Automations. Combine triggers, smart choices, scheduled updates, and interactive reply buttons, then review every run in Executions.",
+    "text": "Design custom bot flows visually inside Automations. Combine triggers, smart branches, scheduled updates, and interactive reply buttons, then inspect every run inside Executions.",
     "audioFile": "audio/vo-workflow.mp3",
-    "durationMs": 11568,
+    "durationMs": 11664,
     "words": [
       {
         "text": "Design",
-        "startMs": 109,
-        "endMs": 437
+        "startMs": 100,
+        "endMs": 573
       },
       {
         "text": "custom",
-        "startMs": 437,
-        "endMs": 813
+        "startMs": 573,
+        "endMs": 950
       },
       {
         "text": "bot",
-        "startMs": 813,
-        "endMs": 1104
+        "startMs": 950,
+        "endMs": 1156
       },
       {
         "text": "flows",
-        "startMs": 1104,
-        "endMs": 1468
+        "startMs": 1156,
+        "endMs": 1556
       },
       {
         "text": "visually",
-        "startMs": 1468,
-        "endMs": 1990
+        "startMs": 1556,
+        "endMs": 2005
       },
       {
         "text": "inside",
-        "startMs": 1990,
-        "endMs": 2451
+        "startMs": 2005,
+        "endMs": 2466
       },
       {
         "text": "Automations",
-        "startMs": 2451,
-        "endMs": 3167
+        "startMs": 2466,
+        "endMs": 3218
       },
       {
         "text": "Combine",
-        "startMs": 3568,
-        "endMs": 3908
+        "startMs": 3569,
+        "endMs": 4043
       },
       {
         "text": "triggers",
-        "startMs": 3908,
-        "endMs": 4515
+        "startMs": 4043,
+        "endMs": 4565
       },
       {
         "text": "smart",
-        "startMs": 4684,
-        "endMs": 4976
+        "startMs": 4856,
+        "endMs": 5171
       },
       {
-        "text": "choices",
-        "startMs": 4976,
-        "endMs": 5534
+        "text": "branches",
+        "startMs": 5171,
+        "endMs": 5656
       },
       {
         "text": "scheduled",
-        "startMs": 5704,
-        "endMs": 6153
+        "startMs": 5984,
+        "endMs": 6470
       },
       {
         "text": "updates",
-        "startMs": 6153,
-        "endMs": 6711
+        "startMs": 6470,
+        "endMs": 6907
       },
       {
         "text": "and",
-        "startMs": 6905,
-        "endMs": 7075
+        "startMs": 7162,
+        "endMs": 7295
       },
       {
         "text": "interactive",
-        "startMs": 7075,
-        "endMs": 7682
+        "startMs": 7295,
+        "endMs": 7829
       },
       {
         "text": "reply",
-        "startMs": 7682,
-        "endMs": 8058
+        "startMs": 7829,
+        "endMs": 8217
       },
       {
         "text": "buttons",
-        "startMs": 8058,
-        "endMs": 8543
+        "startMs": 8217,
+        "endMs": 8630
       },
       {
         "text": "then",
-        "startMs": 8847,
-        "endMs": 9017
+        "startMs": 8921,
+        "endMs": 9043
       },
       {
-        "text": "review",
-        "startMs": 9017,
-        "endMs": 9563
+        "text": "inspect",
+        "startMs": 9043,
+        "endMs": 9577
       },
       {
         "text": "every",
-        "startMs": 9563,
-        "endMs": 9903
+        "startMs": 9577,
+        "endMs": 9832
       },
       {
         "text": "run",
-        "startMs": 9903,
-        "endMs": 10279
+        "startMs": 9832,
+        "endMs": 10111
       },
       {
-        "text": "in",
-        "startMs": 10279,
-        "endMs": 10388
+        "text": "inside",
+        "startMs": 10111,
+        "endMs": 10535
       },
       {
         "text": "Executions",
-        "startMs": 10388,
-        "endMs": 11201
+        "startMs": 10535,
+        "endMs": 11300
       }
     ]
   },
   {
     "id": "aiStudio",
-    "title": "Models & Playground",
-    "text": "Give your bots human-like intelligence in the AI Platform. Browse top models in the Model Catalog and test real conversations live inside the Model Playground.",
+    "title": "Models, OCR & API Keys",
+    "text": "Explore active OpenAI G P T 6, Gemini 4, O C R, and NVIDIA models in the Model Catalog. Verify your own paid API keys live with instant status badges and test prompts in Model Playground.",
     "audioFile": "audio/vo-aiStudio.mp3",
-    "durationMs": 9840,
+    "durationMs": 13512,
     "words": [
       {
-        "text": "Give",
-        "startMs": 109,
-        "endMs": 267
+        "text": "Explore",
+        "startMs": 100,
+        "endMs": 646
       },
       {
-        "text": "your",
-        "startMs": 267,
-        "endMs": 400
+        "text": "active",
+        "startMs": 646,
+        "endMs": 1034
       },
       {
-        "text": "bots",
-        "startMs": 400,
-        "endMs": 825
+        "text": "OpenAI",
+        "startMs": 1034,
+        "endMs": 1641
       },
       {
-        "text": "human-like",
-        "startMs": 825,
-        "endMs": 1432
+        "text": "G",
+        "startMs": 1641,
+        "endMs": 1872
       },
       {
-        "text": "intelligence",
-        "startMs": 1432,
-        "endMs": 2257
+        "text": "P",
+        "startMs": 1872,
+        "endMs": 2115
       },
       {
-        "text": "in",
-        "startMs": 2257,
-        "endMs": 2354
+        "text": "T",
+        "startMs": 2115,
+        "endMs": 2321
       },
       {
-        "text": "the",
-        "startMs": 2354,
-        "endMs": 2451
+        "text": "6",
+        "startMs": 2321,
+        "endMs": 2819
       },
       {
-        "text": "AI",
-        "startMs": 2451,
-        "endMs": 2767
+        "text": "Gemini",
+        "startMs": 3049,
+        "endMs": 3474
       },
       {
-        "text": "Platform",
-        "startMs": 2767,
-        "endMs": 3374
+        "text": "4",
+        "startMs": 3474,
+        "endMs": 3850
       },
       {
-        "text": "Browse",
-        "startMs": 3786,
-        "endMs": 4114
+        "text": "O",
+        "startMs": 4226,
+        "endMs": 4311
       },
       {
-        "text": "top",
-        "startMs": 4114,
-        "endMs": 4393
+        "text": "C",
+        "startMs": 4311,
+        "endMs": 4590
       },
       {
-        "text": "models",
-        "startMs": 4393,
-        "endMs": 4806
-      },
-      {
-        "text": "in",
-        "startMs": 4806,
-        "endMs": 4939
-      },
-      {
-        "text": "the",
-        "startMs": 4939,
-        "endMs": 5019
-      },
-      {
-        "text": "Model",
-        "startMs": 5012,
-        "endMs": 5376
-      },
-      {
-        "text": "Catalog",
-        "startMs": 5376,
-        "endMs": 5934
+        "text": "R",
+        "startMs": 4590,
+        "endMs": 4893
       },
       {
         "text": "and",
-        "startMs": 6104,
-        "endMs": 6226
+        "startMs": 5161,
+        "endMs": 5258
       },
       {
-        "text": "test",
-        "startMs": 6226,
-        "endMs": 6566
+        "text": "NVIDIA",
+        "startMs": 5258,
+        "endMs": 5695
       },
       {
-        "text": "real",
-        "startMs": 6566,
-        "endMs": 6833
+        "text": "models",
+        "startMs": 5695,
+        "endMs": 6071
       },
       {
-        "text": "conversations",
-        "startMs": 6833,
-        "endMs": 7573
-      },
-      {
-        "text": "live",
-        "startMs": 7573,
-        "endMs": 7961
-      },
-      {
-        "text": "inside",
-        "startMs": 7961,
-        "endMs": 8447
+        "text": "in",
+        "startMs": 6071,
+        "endMs": 6151
       },
       {
         "text": "the",
-        "startMs": 8447,
-        "endMs": 8532
+        "startMs": 6144,
+        "endMs": 6224
       },
       {
         "text": "Model",
-        "startMs": 8532,
-        "endMs": 8859
+        "startMs": 6216,
+        "endMs": 6544
+      },
+      {
+        "text": "Catalog",
+        "startMs": 6544,
+        "endMs": 7066
+      },
+      {
+        "text": "Verify",
+        "startMs": 7416,
+        "endMs": 7938
+      },
+      {
+        "text": "your",
+        "startMs": 7938,
+        "endMs": 8193
+      },
+      {
+        "text": "own",
+        "startMs": 8193,
+        "endMs": 8436
+      },
+      {
+        "text": "paid",
+        "startMs": 8436,
+        "endMs": 8812
+      },
+      {
+        "text": "API",
+        "startMs": 8812,
+        "endMs": 9419
+      },
+      {
+        "text": "keys",
+        "startMs": 9419,
+        "endMs": 9710
+      },
+      {
+        "text": "live",
+        "startMs": 9710,
+        "endMs": 9868
+      },
+      {
+        "text": "with",
+        "startMs": 9868,
+        "endMs": 10074
+      },
+      {
+        "text": "instant",
+        "startMs": 10074,
+        "endMs": 10475
+      },
+      {
+        "text": "status",
+        "startMs": 10475,
+        "endMs": 10887
+      },
+      {
+        "text": "badges",
+        "startMs": 10887,
+        "endMs": 11397
+      },
+      {
+        "text": "and",
+        "startMs": 11397,
+        "endMs": 11518
+      },
+      {
+        "text": "test",
+        "startMs": 11518,
+        "endMs": 11810
+      },
+      {
+        "text": "prompts",
+        "startMs": 11810,
+        "endMs": 12162
+      },
+      {
+        "text": "in",
+        "startMs": 12162,
+        "endMs": 12247
+      },
+      {
+        "text": "Model",
+        "startMs": 12247,
+        "endMs": 12562
       },
       {
         "text": "Playground",
-        "startMs": 8859,
-        "endMs": 9478
+        "startMs": 12562,
+        "endMs": 13157
       }
     ]
   },
   {
     "id": "aiAgent",
-    "title": "Knowledge Base & AI Agents",
-    "text": "Upload your PDFs, product guides, and FAQs into the Knowledge Base, then launch an AI Agent that answers customer questions accurately on Telegram around the clock.",
+    "title": "Knowledge Base & Agentic AI",
+    "text": "Add PDFs, guides, or websites to your Knowledge Base with resilient scraping recovery, then launch Agentic AI bots that deliver grounded answers and structured closing analysis on Telegram.",
     "audioFile": "audio/vo-aiAgent.mp3",
-    "durationMs": 10656,
+    "durationMs": 11064,
     "words": [
       {
-        "text": "Upload",
-        "startMs": 97,
-        "endMs": 510
-      },
-      {
-        "text": "your",
-        "startMs": 510,
-        "endMs": 655
+        "text": "Add",
+        "startMs": 100,
+        "endMs": 343
       },
       {
         "text": "PDFs",
-        "startMs": 655,
-        "endMs": 1492
-      },
-      {
-        "text": "product",
-        "startMs": 1650,
-        "endMs": 2051
+        "startMs": 343,
+        "endMs": 1144
       },
       {
         "text": "guides",
-        "startMs": 2051,
-        "endMs": 2500
+        "startMs": 1301,
+        "endMs": 1786
       },
       {
-        "text": "and",
-        "startMs": 2658,
-        "endMs": 2864
+        "text": "or",
+        "startMs": 2017,
+        "endMs": 2163
       },
       {
-        "text": "FAQs",
-        "startMs": 2864,
-        "endMs": 3653
+        "text": "websites",
+        "startMs": 2163,
+        "endMs": 2636
       },
       {
-        "text": "into",
-        "startMs": 3653,
-        "endMs": 3847
+        "text": "to",
+        "startMs": 2636,
+        "endMs": 2721
       },
       {
-        "text": "the",
-        "startMs": 3847,
-        "endMs": 3944
+        "text": "your",
+        "startMs": 2721,
+        "endMs": 2831
       },
       {
         "text": "Knowledge",
-        "startMs": 3944,
-        "endMs": 4345
+        "startMs": 2831,
+        "endMs": 3219
       },
       {
         "text": "Base",
-        "startMs": 4345,
-        "endMs": 4745
+        "startMs": 3219,
+        "endMs": 3474
+      },
+      {
+        "text": "with",
+        "startMs": 3474,
+        "endMs": 3632
+      },
+      {
+        "text": "resilient",
+        "startMs": 3632,
+        "endMs": 4141
+      },
+      {
+        "text": "scraping",
+        "startMs": 4141,
+        "endMs": 4566
+      },
+      {
+        "text": "recovery",
+        "startMs": 4566,
+        "endMs": 5124
       },
       {
         "text": "then",
-        "startMs": 5036,
-        "endMs": 5231
+        "startMs": 5355,
+        "endMs": 5513
       },
       {
         "text": "launch",
-        "startMs": 5231,
-        "endMs": 5534
+        "startMs": 5513,
+        "endMs": 5889
       },
       {
-        "text": "an",
-        "startMs": 5534,
-        "endMs": 5789
+        "text": "Agentic",
+        "startMs": 5889,
+        "endMs": 6350
       },
       {
         "text": "AI",
-        "startMs": 5789,
-        "endMs": 6189
+        "startMs": 6350,
+        "endMs": 6702
       },
       {
-        "text": "Agent",
-        "startMs": 6189,
-        "endMs": 6566
+        "text": "bots",
+        "startMs": 6702,
+        "endMs": 7005
       },
       {
         "text": "that",
-        "startMs": 6566,
-        "endMs": 6748
+        "startMs": 7005,
+        "endMs": 7163
+      },
+      {
+        "text": "deliver",
+        "startMs": 7163,
+        "endMs": 7527
+      },
+      {
+        "text": "grounded",
+        "startMs": 7527,
+        "endMs": 7916
       },
       {
         "text": "answers",
-        "startMs": 6748,
-        "endMs": 7136
+        "startMs": 7916,
+        "endMs": 8413
       },
       {
-        "text": "customer",
-        "startMs": 7136,
-        "endMs": 7561
+        "text": "and",
+        "startMs": 8413,
+        "endMs": 8534
       },
       {
-        "text": "questions",
-        "startMs": 7561,
-        "endMs": 8277
+        "text": "structured",
+        "startMs": 8534,
+        "endMs": 9068
       },
       {
-        "text": "accurately",
-        "startMs": 8277,
-        "endMs": 8847
+        "text": "closing",
+        "startMs": 9068,
+        "endMs": 9505
+      },
+      {
+        "text": "analysis",
+        "startMs": 9505,
+        "endMs": 10039
       },
       {
         "text": "on",
-        "startMs": 8847,
-        "endMs": 8993
+        "startMs": 10039,
+        "endMs": 10173
       },
       {
         "text": "Telegram",
-        "startMs": 8993,
-        "endMs": 9527
-      },
-      {
-        "text": "around",
-        "startMs": 9527,
-        "endMs": 9794
-      },
-      {
-        "text": "the",
-        "startMs": 9794,
-        "endMs": 9874
-      },
-      {
-        "text": "clock",
-        "startMs": 9854,
-        "endMs": 10291
+        "startMs": 10173,
+        "endMs": 10695
       }
     ]
   },
   {
     "id": "analytics",
-    "title": "Analytics, Settings & Plans",
-    "text": "Track growth inside Analytics, manage team settings effortlessly, and choose Free, Pro, or Business plans in INR via Card or UPI QR \u2014 with USD billing coming soon.",
+    "title": "INR/USD Analytics & Spend Limits",
+    "text": "Track tokens and charges in INR and USD inside Analytics. Set hard monthly spend limits for paid models so usage stops automatically with email, in-app, browser, and Telegram alerts.",
     "audioFile": "audio/vo-analytics.mp3",
-    "durationMs": 11256,
+    "durationMs": 12360,
     "words": [
       {
         "text": "Track",
         "startMs": 100,
-        "endMs": 428
+        "endMs": 452
       },
       {
-        "text": "growth",
-        "startMs": 428,
-        "endMs": 755
-      },
-      {
-        "text": "inside",
-        "startMs": 755,
-        "endMs": 1241
-      },
-      {
-        "text": "Analytics",
-        "startMs": 1241,
-        "endMs": 2042
-      },
-      {
-        "text": "manage",
-        "startMs": 2042,
-        "endMs": 2442
-      },
-      {
-        "text": "team",
-        "startMs": 2442,
-        "endMs": 2697
-      },
-      {
-        "text": "settings",
-        "startMs": 2697,
-        "endMs": 3158
-      },
-      {
-        "text": "effortlessly",
-        "startMs": 3158,
-        "endMs": 3825
+        "text": "tokens",
+        "startMs": 452,
+        "endMs": 865
       },
       {
         "text": "and",
-        "startMs": 4056,
-        "endMs": 4178
+        "startMs": 865,
+        "endMs": 950
       },
       {
-        "text": "choose",
-        "startMs": 4178,
-        "endMs": 4433
-      },
-      {
-        "text": "Free",
-        "startMs": 4433,
-        "endMs": 4809
-      },
-      {
-        "text": "Pro",
-        "startMs": 5051,
-        "endMs": 5415
-      },
-      {
-        "text": "or",
-        "startMs": 5707,
-        "endMs": 5840
-      },
-      {
-        "text": "Business",
-        "startMs": 5840,
-        "endMs": 6241
-      },
-      {
-        "text": "plans",
-        "startMs": 6241,
-        "endMs": 6556
+        "text": "charges",
+        "startMs": 950,
+        "endMs": 1423
       },
       {
         "text": "in",
-        "startMs": 6556,
-        "endMs": 6653
+        "startMs": 1423,
+        "endMs": 1532
       },
       {
         "text": "INR",
-        "startMs": 6653,
-        "endMs": 7102
+        "startMs": 1532,
+        "endMs": 2127
       },
       {
-        "text": "via",
-        "startMs": 7102,
-        "endMs": 7369
-      },
-      {
-        "text": "Card",
-        "startMs": 7369,
-        "endMs": 7916
-      },
-      {
-        "text": "or",
-        "startMs": 7916,
-        "endMs": 8085
-      },
-      {
-        "text": "UPI",
-        "startMs": 8085,
-        "endMs": 8559
-      },
-      {
-        "text": "QR",
-        "startMs": 8559,
-        "endMs": 9032
-      },
-      {
-        "text": "with",
-        "startMs": 9323,
-        "endMs": 9469
+        "text": "and",
+        "startMs": 2127,
+        "endMs": 2248
       },
       {
         "text": "USD",
-        "startMs": 9469,
-        "endMs": 9991
+        "startMs": 2248,
+        "endMs": 3037
       },
       {
-        "text": "billing",
-        "startMs": 9991,
-        "endMs": 10306
+        "text": "inside",
+        "startMs": 3037,
+        "endMs": 3474
       },
       {
-        "text": "coming",
-        "startMs": 10306,
-        "endMs": 10549
+        "text": "Analytics",
+        "startMs": 3474,
+        "endMs": 4093
       },
       {
-        "text": "soon",
-        "startMs": 10549,
-        "endMs": 10901
+        "text": "Set",
+        "startMs": 4443,
+        "endMs": 4722
+      },
+      {
+        "text": "hard",
+        "startMs": 4722,
+        "endMs": 5026
+      },
+      {
+        "text": "monthly",
+        "startMs": 5026,
+        "endMs": 5353
+      },
+      {
+        "text": "spend",
+        "startMs": 5353,
+        "endMs": 5657
+      },
+      {
+        "text": "limits",
+        "startMs": 5657,
+        "endMs": 5900
+      },
+      {
+        "text": "for",
+        "startMs": 5900,
+        "endMs": 6045
+      },
+      {
+        "text": "paid",
+        "startMs": 6045,
+        "endMs": 6349
+      },
+      {
+        "text": "models",
+        "startMs": 6349,
+        "endMs": 6762
+      },
+      {
+        "text": "so",
+        "startMs": 6931,
+        "endMs": 7077
+      },
+      {
+        "text": "usage",
+        "startMs": 7077,
+        "endMs": 7538
+      },
+      {
+        "text": "stops",
+        "startMs": 7538,
+        "endMs": 7902
+      },
+      {
+        "text": "automatically",
+        "startMs": 7902,
+        "endMs": 8582
+      },
+      {
+        "text": "with",
+        "startMs": 8582,
+        "endMs": 8812
+      },
+      {
+        "text": "email",
+        "startMs": 8812,
+        "endMs": 9225
+      },
+      {
+        "text": "in-app",
+        "startMs": 9480,
+        "endMs": 9856
+      },
+      {
+        "text": "browser",
+        "startMs": 10159,
+        "endMs": 10681
+      },
+      {
+        "text": "and",
+        "startMs": 10960,
+        "endMs": 11057
+      },
+      {
+        "text": "Telegram",
+        "startMs": 11057,
+        "endMs": 11494
+      },
+      {
+        "text": "alerts",
+        "startMs": 11494,
+        "endMs": 11992
       }
     ]
   },
   {
     "id": "integrationsApi",
-    "title": "Integrations, API Keys & Swagger UI",
-    "text": "Connect Slack, Discord, and signed webhooks in Integrations, generate scoped A P I keys, test live calls inside interactive Swagger U I, and receive instant notification alerts.",
+    "title": "APIs, Swagger UI & CI/CD Releases",
+    "text": "Connect Slack, Discord, and signed webhooks in Integrations, generate scoped A P I keys, test live calls in Swagger U I, and ship synced GitHub releases automatically with detailed changelogs.",
     "audioFile": "audio/vo-integrationsApi.mp3",
-    "durationMs": 12168,
+    "durationMs": 11640,
     "words": [
       {
         "text": "Connect",
-        "startMs": 97,
-        "endMs": 400
+        "startMs": 100,
+        "endMs": 488
       },
       {
         "text": "Slack",
-        "startMs": 400,
-        "endMs": 922
+        "startMs": 488,
+        "endMs": 913
       },
       {
         "text": "Discord",
-        "startMs": 1104,
-        "endMs": 1674
+        "startMs": 1192,
+        "endMs": 1702
       },
       {
         "text": "and",
-        "startMs": 1869,
-        "endMs": 1990
+        "startMs": 1908,
+        "endMs": 2030
       },
       {
         "text": "signed",
-        "startMs": 1990,
-        "endMs": 2366
+        "startMs": 2030,
+        "endMs": 2333
       },
       {
         "text": "webhooks",
-        "startMs": 2366,
-        "endMs": 2803
+        "startMs": 2333,
+        "endMs": 2734
       },
       {
         "text": "in",
-        "startMs": 2803,
-        "endMs": 2925
+        "startMs": 2734,
+        "endMs": 2831
       },
       {
         "text": "Integrations",
-        "startMs": 2925,
-        "endMs": 3762
+        "startMs": 2831,
+        "endMs": 3486
       },
       {
         "text": "generate",
-        "startMs": 4005,
-        "endMs": 4466
+        "startMs": 3789,
+        "endMs": 4190
       },
       {
         "text": "scoped",
-        "startMs": 4466,
-        "endMs": 5024
+        "startMs": 4190,
+        "endMs": 4566
       },
       {
         "text": "A",
-        "startMs": 5024,
-        "endMs": 5146
+        "startMs": 4566,
+        "endMs": 4712
       },
       {
         "text": "P",
-        "startMs": 5146,
-        "endMs": 5485
+        "startMs": 4712,
+        "endMs": 4991
       },
       {
         "text": "I",
-        "startMs": 5485,
-        "endMs": 5655
+        "startMs": 4991,
+        "endMs": 5112
       },
       {
         "text": "keys",
-        "startMs": 5655,
-        "endMs": 6189
+        "startMs": 5112,
+        "endMs": 5537
       },
       {
         "text": "test",
-        "startMs": 6468,
-        "endMs": 6748
+        "startMs": 5804,
+        "endMs": 6083
       },
       {
         "text": "live",
-        "startMs": 6748,
-        "endMs": 7015
+        "startMs": 6083,
+        "endMs": 6289
       },
       {
         "text": "calls",
-        "startMs": 7015,
-        "endMs": 7306
+        "startMs": 6289,
+        "endMs": 6593
       },
       {
-        "text": "inside",
-        "startMs": 7306,
-        "endMs": 7864
-      },
-      {
-        "text": "interactive",
-        "startMs": 7864,
-        "endMs": 8447
+        "text": "in",
+        "startMs": 6593,
+        "endMs": 6690
       },
       {
         "text": "Swagger",
-        "startMs": 8447,
-        "endMs": 8884
+        "startMs": 6690,
+        "endMs": 7127
       },
       {
         "text": "U",
-        "startMs": 8884,
-        "endMs": 9066
+        "startMs": 7127,
+        "endMs": 7297
       },
       {
         "text": "I",
-        "startMs": 9066,
-        "endMs": 9333
+        "startMs": 7297,
+        "endMs": 7491
       },
       {
         "text": "and",
-        "startMs": 9624,
-        "endMs": 9757
+        "startMs": 7734,
+        "endMs": 7855
       },
       {
-        "text": "receive",
-        "startMs": 9757,
-        "endMs": 10182
+        "text": "ship",
+        "startMs": 7855,
+        "endMs": 8085
       },
       {
-        "text": "instant",
-        "startMs": 10328,
-        "endMs": 10655
+        "text": "synced",
+        "startMs": 8085,
+        "endMs": 8377
       },
       {
-        "text": "notification",
-        "startMs": 10655,
-        "endMs": 11286
+        "text": "GitHub",
+        "startMs": 8377,
+        "endMs": 8680
       },
       {
-        "text": "alerts",
-        "startMs": 11286,
-        "endMs": 11796
+        "text": "releases",
+        "startMs": 8680,
+        "endMs": 9166
+      },
+      {
+        "text": "automatically",
+        "startMs": 9166,
+        "endMs": 9857
+      },
+      {
+        "text": "with",
+        "startMs": 9857,
+        "endMs": 10039
+      },
+      {
+        "text": "detailed",
+        "startMs": 10039,
+        "endMs": 10476
+      },
+      {
+        "text": "changelogs",
+        "startMs": 10476,
+        "endMs": 11277
       }
     ]
   },
   {
     "id": "closer",
     "title": "Start Free Today",
-    "text": "Everything you need to run Telegram support, workflows, and AI assistants in one place. Create your first bot free on RelayNest today.",
+    "text": "Everything you need to run Telegram support, workflows, creative studios, and AI assistants across desktop, Android, and iOS. Create your first bot free on RelayNest today.",
     "audioFile": "audio/vo-closer.mp3",
-    "durationMs": 8496,
+    "durationMs": 11328,
     "words": [
       {
         "text": "Everything",
-        "startMs": 97,
-        "endMs": 485
+        "startMs": 100,
+        "endMs": 585
       },
       {
         "text": "you",
-        "startMs": 485,
-        "endMs": 583
+        "startMs": 585,
+        "endMs": 683
       },
       {
         "text": "need",
-        "startMs": 583,
-        "endMs": 801
+        "startMs": 683,
+        "endMs": 840
       },
       {
         "text": "to",
-        "startMs": 801,
-        "endMs": 922
+        "startMs": 840,
+        "endMs": 937
       },
       {
         "text": "run",
-        "startMs": 922,
-        "endMs": 1201
+        "startMs": 937,
+        "endMs": 1168
       },
       {
         "text": "Telegram",
-        "startMs": 1201,
-        "endMs": 1723
+        "startMs": 1168,
+        "endMs": 1641
       },
       {
         "text": "support",
-        "startMs": 1723,
-        "endMs": 2196
+        "startMs": 1641,
+        "endMs": 2066
       },
       {
         "text": "workflows",
-        "startMs": 2476,
-        "endMs": 3156
+        "startMs": 2382,
+        "endMs": 3049
+      },
+      {
+        "text": "creative",
+        "startMs": 3207,
+        "endMs": 3632
+      },
+      {
+        "text": "studios",
+        "startMs": 3632,
+        "endMs": 4312
       },
       {
         "text": "and",
-        "startMs": 3325,
-        "endMs": 3519
+        "startMs": 4517,
+        "endMs": 4663
       },
       {
         "text": "AI",
-        "startMs": 3519,
-        "endMs": 3847
+        "startMs": 4663,
+        "endMs": 4991
       },
       {
         "text": "assistants",
-        "startMs": 3847,
-        "endMs": 4430
+        "startMs": 4991,
+        "endMs": 5500
       },
       {
-        "text": "in",
-        "startMs": 4430,
-        "endMs": 4575
+        "text": "across",
+        "startMs": 5500,
+        "endMs": 5889
       },
       {
-        "text": "one",
-        "startMs": 4575,
-        "endMs": 4745
+        "text": "desktop",
+        "startMs": 5889,
+        "endMs": 6423
       },
       {
-        "text": "place",
-        "startMs": 4745,
-        "endMs": 5218
+        "text": "Android",
+        "startMs": 6750,
+        "endMs": 7235
+      },
+      {
+        "text": "and",
+        "startMs": 7479,
+        "endMs": 7624
+      },
+      {
+        "text": "iOS",
+        "startMs": 7624,
+        "endMs": 8340
       },
       {
         "text": "Create",
-        "startMs": 5619,
-        "endMs": 5910
+        "startMs": 8691,
+        "endMs": 9067
       },
       {
         "text": "your",
-        "startMs": 5910,
-        "endMs": 6032
+        "startMs": 9067,
+        "endMs": 9176
       },
       {
         "text": "first",
-        "startMs": 6032,
-        "endMs": 6396
+        "startMs": 9176,
+        "endMs": 9577
       },
       {
         "text": "bot",
-        "startMs": 6396,
-        "endMs": 6614
+        "startMs": 9577,
+        "endMs": 9734
       },
       {
         "text": "free",
-        "startMs": 6614,
-        "endMs": 7087
+        "startMs": 9734,
+        "endMs": 10014
       },
       {
         "text": "on",
-        "startMs": 7087,
-        "endMs": 7282
+        "startMs": 10014,
+        "endMs": 10159
       },
       {
         "text": "RelayNest",
-        "startMs": 7282,
-        "endMs": 7840
+        "startMs": 10159,
+        "endMs": 10657
       },
       {
         "text": "today",
-        "startMs": 7840,
-        "endMs": 8131
+        "startMs": 10657,
+        "endMs": 10960
       }
     ]
   }

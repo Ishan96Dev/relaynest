@@ -1,0 +1,177 @@
+name: Auto Tag & GitHub Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_update_notes:
+        description: "Regenerate and update release notes if the tag/release already exists"
+        type: boolean
+        default: false
+      draft:
+        description: "Create the GitHub Release as a draft"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  detect_version:
+    name: Detect package.json Version Change
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      is_prerelease: ${{ steps.check.outputs.is_prerelease }}
+      tag_exists: ${{ steps.check.outputs.tag_exists }}
+      release_exists: ${{ steps.check.outputs.release_exists }}
+      should_release: ${{ steps.check.outputs.should_release }}
+      should_update: ${{ steps.check.outputs.should_update }}
+    steps:
+      - name: Checkout repository (full history & tags)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check package.json version against existing tags & releases
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_UPDATE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_update_notes == true }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version.trim()")
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid SemVer in package.json: '$VERSION'"
+            exit 1
+          fi
+
+          TAG="v${VERSION}"
+          IS_PRERELEASE="false"
+          if [[ "$VERSION" == *"-"* ]]; then
+            IS_PRERELEASE="true"
+          fi
+
+          TAG_EXISTS="false"
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            TAG_EXISTS="true"
+          fi
+
+          RELEASE_EXISTS="false"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            RELEASE_EXISTS="true"
+          fi
+
+          SHOULD_RELEASE="false"
+          SHOULD_UPDATE="false"
+          if [[ "$TAG_EXISTS" == "false" || "$RELEASE_EXISTS" == "false" ]]; then
+            SHOULD_RELEASE="true"
+          elif [[ "$FORCE_UPDATE" == "true" ]]; then
+            SHOULD_UPDATE="true"
+          fi
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "tag_exists=${TAG_EXISTS}" >> "$GITHUB_OUTPUT"
+          echo "release_exists=${RELEASE_EXISTS}" >> "$GITHUB_OUTPUT"
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "should_update=${SHOULD_UPDATE}" >> "$GITHUB_OUTPUT"
+
+          echo "package.json version: ${VERSION} (tag=${TAG}, tag_exists=${TAG_EXISTS}, release_exists=${RELEASE_EXISTS}, should_release=${SHOULD_RELEASE}, should_update=${SHOULD_UPDATE})"
+
+  create_release:
+    name: Tag & Publish GitHub Release
+    needs: detect_version
+    if: needs.detect_version.outputs.should_release == 'true' || needs.detect_version.outputs.should_update == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (full history & tags)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pre-release quality & version-lockstep gate
+        run: |
+          pnpm audit:compliance
+          pnpm typecheck
+          pnpm test
+
+      - name: Generate detailed changelog & codebase release notes
+        id: notes
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          META=$(node scripts/generate-release-notes.mjs \
+            --tag "${{ needs.detect_version.outputs.tag }}" \
+            --output .release-notes.md \
+            --json)
+          TITLE=$(echo "$META" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); process.stdout.write(d.title);")
+          {
+            echo "title<<__RN_TITLE_EOF__"
+            echo "${TITLE}"
+            echo "__RN_TITLE_EOF__"
+          } >> "$GITHUB_OUTPUT"
+          echo "=== Release Title: ${TITLE} ==="
+          cat .release-notes.md
+
+      - name: Create & push annotated Git tag
+        if: needs.detect_version.outputs.tag_exists == 'false'
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.detect_version.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${TAG}" "${GITHUB_SHA}" -m "Release ${TAG}"
+          git push origin "${TAG}"
+
+      - name: Publish new GitHub Release
+        if: needs.detect_version.outputs.release_exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.detect_version.outputs.tag }}"
+          TITLE="${{ steps.notes.outputs.title }}"
+          FLAGS=(--title "${TITLE}" --notes-file .release-notes.md --target "${GITHUB_SHA}")
+          if [[ "${{ needs.detect_version.outputs.is_prerelease }}" == "true" ]]; then
+            FLAGS+=(--prerelease)
+          else
+            FLAGS+=(--latest)
+          fi
+          if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.draft }}" == "true" ]]; then
+            FLAGS+=(--draft)
+          fi
+          gh release create "${TAG}" "${FLAGS[@]}"
+
+      - name: Update existing GitHub Release notes (manual refresh)
+        if: needs.detect_version.outputs.release_exists == 'true' && needs.detect_version.outputs.should_update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.detect_version.outputs.tag }}"
+          TITLE="${{ steps.notes.outputs.title }}"
+          gh release edit "${TAG}" --title "${TITLE}" --notes-file .release-notes.md
+
+      - name: Write workflow job summary
+        run: |
+          cat .release-notes.md >> "$GITHUB_STEP_SUMMARY"

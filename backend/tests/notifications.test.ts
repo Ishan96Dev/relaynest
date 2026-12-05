@@ -1,6 +1,11 @@
 import { describe, it } from "node:test";
 import { expect } from "./expect";
 import {
+  isAndroidDevice,
+  isAndroidWebView,
+  parseAndroidMajorVersion,
+} from "@/lib/browser-notifications";
+import {
   DEFAULT_NOTIFICATION_SETTINGS,
   EMAIL_NOTIFICATION_KEYS,
   INAPP_NOTIFICATION_KEYS,
@@ -144,5 +149,40 @@ describe("notification settings schema & delivery engine", () => {
 
     // Non-critical bot_created stays muted under disableNonCritical
     expect(shouldDeliverNotification("bot_created", strictSettings, { now: dayUtc }).sendInApp).toBe(false);
+  });
+
+  it("supports browserPush preference toggling for Windows and mobile browser alerts", () => {
+    expect(DEFAULT_NOTIFICATION_SETTINGS.browserPush).toBe(false);
+    const parsedLegacy = parseNotificationSettings({ quiet: false });
+    expect(parsedLegacy.browserPush).toBe(false);
+    const patch = notificationSettingsPatchSchema.parse({ browserPush: true });
+    const merged = mergeNotificationSettings(DEFAULT_NOTIFICATION_SETTINGS, patch);
+    expect(merged.browserPush).toBe(true);
+    expect(merged.inapp.security).toBe(true);
+  });
+
+  it("accurately detects Android 13–16+ devices (including frozen Chrome UA + Client Hints) and Android WebViews", () => {
+    const pixel16FrozenUa =
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36";
+    const samsungInternetUa =
+      "Mozilla/5.0 (Linux; Android 16; SM-S938B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/132.0.0.0 Mobile Safari/537.36";
+    const androidWebViewUa =
+      "Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP3A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/134.0.0.0 Mobile Safari/537.36";
+    const windowsDesktopUa =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36";
+
+    expect(isAndroidDevice(pixel16FrozenUa)).toBe(true);
+    expect(isAndroidDevice(samsungInternetUa)).toBe(true);
+    expect(isAndroidDevice(windowsDesktopUa)).toBe(false);
+
+    // Client Hints platformVersion overrides frozen "Android 10; K" on Android 16+
+    expect(parseAndroidMajorVersion(pixel16FrozenUa, "16.0.0")).toBe(16);
+    expect(parseAndroidMajorVersion(pixel16FrozenUa, "15.1.0")).toBe(15);
+    expect(parseAndroidMajorVersion(samsungInternetUa, null)).toBe(16);
+
+    // Detects restricted Android in-app WebView vs full Android browsers
+    expect(isAndroidWebView(androidWebViewUa)).toBe(true);
+    expect(isAndroidWebView(pixel16FrozenUa)).toBe(false);
+    expect(isAndroidWebView(samsungInternetUa)).toBe(false);
   });
 });

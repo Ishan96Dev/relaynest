@@ -10,6 +10,12 @@ export const metadata: Metadata = {
   description:
     "RelayNest is a no-code Telegram bot builder and workflow automation platform. Create bots, automate tasks, and monitor everything from one workspace.",
   manifest: "/site.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "RelayNest",
+  },
+  formatDetection: { telephone: false },
   icons: {
     icon: [
       { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
@@ -23,7 +29,16 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: ["/brand/og-image.png"] },
 };
 
-export const viewport: Viewport = { themeColor: "#08081A" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#08081A" },
+    { media: "(prefers-color-scheme: light)", color: "#F4F3FF" },
+  ],
+};
 
 const themeScript = `try{var d=document.documentElement;d.classList.add("js");var p=JSON.parse(localStorage.getItem("rn:preferences")||"{}");var t=p.theme||localStorage.getItem("rn-theme")||"dark";if(t==="light"||(t==="system"&&!matchMedia("(prefers-color-scheme: dark)").matches))d.classList.add("light");if(p.reduceMotion)d.classList.add("reduce-motion");if(p.highContrast)d.classList.add("high-contrast");if(p.compact)d.classList.add("compact-ui");if(p.keyHints===false)d.classList.add("hide-key-hints");if(p.density)d.dataset.density=p.density}catch(e){}`;
 
@@ -33,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-screen antialiased" suppressHydrationWarning>{children}<TooltipLayer /><Toaster /><GoogleAnalytics /></body>
+      <body className="min-h-[100dvh] antialiased" suppressHydrationWarning>{children}<TooltipLayer /><Toaster /><GoogleAnalytics /></body>
     </html>
   );
 }

@@ -13,15 +13,15 @@ SCENES = [
         "title": "Meet RelayNest",
         "text": (
             "Welcome to RelayNest — your all-in-one workspace to build, automate, "
-            "and manage powerful Telegram bots without writing a single line of code."
+            "and manage Telegram bots and AI agents with Google sign-in, OpenAI, Gemini, and NVIDIA models."
         ),
     },
     {
         "id": "dashboard",
-        "title": "Overview & Notifications",
+        "title": "Overview & Cross-Device Alerts",
         "text": (
             "Start on your live Overview dashboard. Track active bots, incoming messages, "
-            "quick shortcuts, and instant notifications from your header bell in one clean view."
+            "and instant alerts through your header bell, email, and native Windows, Android 16, and iOS browser notifications."
         ),
     },
     {
@@ -29,71 +29,70 @@ SCENES = [
         "title": "My Bots & Two-Way Sync",
         "text": (
             "Inside My Bots, connect your Telegram bot in seconds. RelayNest syncs your bot "
-            "profile automatically, stays in lockstep with Telegram, and records created or deleted bot history."
+            "profile automatically, stays in lockstep with Telegram, and records full bot lifecycle history."
         ),
     },
     {
         "id": "manageBot",
-        "title": "Manage & Edit Bot",
+        "title": "Commands & Auto-Fill",
         "text": (
-            "Open any bot to edit its name, photo, slash commands, and welcome or fallback replies — "
-            "every update syncs smoothly to Telegram with a live test console built right in."
+            "Customize every bot's profile, slash commands, and replies. Smart command auto-fill "
+            "for slash describe, slash O C R, and slash thumbnail even reads uploaded photos to draft prompts automatically."
         ),
     },
     {
         "id": "templates",
-        "title": "Bot Templates",
+        "title": "Bot & Creative Studios",
         "text": (
-            "Want to launch even faster? Pick ready-made templates for Customer Support, "
-            "smart FAQs, community welcomes, notifications, and lead capture."
+            "Launch faster with templates for Customer Support, FAQs, market research, and Creative Studios — "
+            "upload a reference photo to generate YouTube thumbnails, posters, and slash remix edits."
         ),
     },
     {
         "id": "workflow",
         "title": "Visual Automations",
         "text": (
-            "Design custom bot flows visually inside Automations. Combine triggers, smart choices, "
-            "scheduled updates, and interactive reply buttons, then review every run in Executions."
+            "Design custom bot flows visually inside Automations. Combine triggers, smart branches, "
+            "scheduled updates, and interactive reply buttons, then inspect every run inside Executions."
         ),
     },
     {
         "id": "aiStudio",
-        "title": "Models & Playground",
+        "title": "Models, OCR & API Keys",
         "text": (
-            "Give your bots human-like intelligence in the AI Platform. Browse top models "
-            "in the Model Catalog and test real conversations live inside the Model Playground."
+            "Explore active OpenAI G P T 6, Gemini 4, O C R, and NVIDIA models in the Model Catalog. "
+            "Verify your own paid API keys live with instant status badges and test prompts in Model Playground."
         ),
     },
     {
         "id": "aiAgent",
-        "title": "Knowledge Base & AI Agents",
+        "title": "Knowledge Base & Agentic AI",
         "text": (
-            "Upload your PDFs, product guides, and FAQs into the Knowledge Base, then launch "
-            "an AI Agent that answers customer questions accurately on Telegram around the clock."
+            "Add PDFs, guides, or websites to your Knowledge Base with resilient scraping recovery, "
+            "then launch Agentic AI bots that deliver grounded answers and structured closing analysis on Telegram."
         ),
     },
     {
         "id": "analytics",
-        "title": "Analytics, Settings & Plans",
+        "title": "INR/USD Analytics & Spend Limits",
         "text": (
-            "Track growth inside Analytics, manage team settings effortlessly, "
-            "and choose Free, Pro, or Business plans in INR via Card or UPI QR — "
-            "with USD billing coming soon."
+            "Track tokens and charges in INR and USD inside Analytics. Set hard monthly spend limits "
+            "for paid models so usage stops automatically with email, in-app, browser, and Telegram alerts."
         ),
     },
     {
         "id": "integrationsApi",
-        "title": "Integrations, API Keys & Swagger UI",
+        "title": "APIs, Swagger UI & CI/CD Releases",
         "text": (
             "Connect Slack, Discord, and signed webhooks in Integrations, generate scoped A P I keys, "
-            "test live calls inside interactive Swagger U I, and receive instant notification alerts."
+            "test live calls in Swagger U I, and ship synced GitHub releases automatically with detailed changelogs."
         ),
     },
     {
         "id": "closer",
         "title": "Start Free Today",
         "text": (
-            "Everything you need to run Telegram support, workflows, and AI assistants in one place. "
+            "Everything you need to run Telegram support, workflows, creative studios, and AI assistants across desktop, Android, and iOS. "
             "Create your first bot free on RelayNest today."
         ),
     },

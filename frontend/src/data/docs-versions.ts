@@ -885,6 +885,543 @@ const V010_GUIDES: PageGuide[] = [
   },
 ];
 
+// v0.2.0 Current Guides — builds upon v0.1.0 with latest AI models, BYOK validation, command auto-fill,
+// creative studios, INR/USD spend limits, browser push notifications, scraping watchdog, and iOS/mobile PWA.
+const V020_OVERRIDES: Record<string, (base: PageGuide) => PageGuide> = {
+  "auth-account": (g) => ({
+    ...g,
+    purpose:
+      "Register your RelayNest workspace in seconds using one-click Google SSO or email/password, with iOS/Android-friendly scrollable forms and full-screen greeting transitions.",
+    callouts: [
+      {
+        tone: "success",
+        badge: "One-Click SSO",
+        title: "Continue with Google SSO",
+        body: "Sign up or log in instantaneously using your Google account — RelayNest provisions your workspace, avatar, and encrypted session automatically without managing another password.",
+      },
+      ...(g.callouts ?? []),
+    ],
+    screenshots: [
+      ...g.screenshots,
+      {
+        kind: "image",
+        src: "/images/docs/pages/login-sso-zoom.png",
+        alt: "Zoomed-in RelayNest Log In card highlighting Continue with Google SSO and email/password form",
+        caption: "Zoom-In — Google SSO & Email Sign-In Card: sign in with one click via Google or standard email credentials.",
+      },
+    ],
+  }),
+  overview: (g) => ({
+    ...g,
+    badge: "Home & Cross-Device Alerts",
+    title: "Overview Dashboard, Bell & Browser Push",
+    purpose:
+      "Your live command center displaying bots, AI tokens (7d), processed messages, quick actions, Header Notification Bell, and native Windows, Android 13–16+, and iOS PWA push alerts.",
+    callouts: [
+      {
+        tone: "info",
+        badge: "Windows · Android 16+ · iOS",
+        title: "Native Browser Push Across Windows, All Android Devices & iOS PWAs",
+        body: "Enable OS-level browser notifications directly from the Notification Bell banner or Settings -> Notifications. A pre-warmed active Service Worker delivers alerts cleanly on Windows Action Center, macOS, all Android devices & Android 13–16+ browsers (Chrome, Edge, Samsung Internet, Firefox & installed WebAPKs), and iOS Home Screen web apps.",
+      },
+      ...(g.callouts ?? []),
+    ],
+    screenshots: [
+      ...g.screenshots,
+      {
+        kind: "image",
+        src: "/images/docs/pages/notifications-bell-zoom.png",
+        alt: "Zoomed-in Header Notification Bell popover with one-click Windows, Android 16+ & iOS push alerts enable bar",
+        caption: "Zoom-In — Header Notification Bell: inspect categorized alerts and enable Windows, Android 16+ & iOS browser notifications in one click.",
+      },
+    ],
+  }),
+  "my-bots": (g) => ({
+    ...g,
+    screenshots: [
+      ...g.screenshots,
+      {
+        kind: "image",
+        src: "/images/docs/pages/bots-sync-zoom.png",
+        alt: "Zoomed-in My Bots Sync Telegram bar, connected bot card, and Bot Lifecycle History filters",
+        caption: "Zoom-In — Live Sync Telegram & Bot Lifecycle History: sync handles/photos two-way and filter Created, Updated, or Deleted bots.",
+      },
+    ],
+  }),
+  templates: (g) => ({
+    ...g,
+    screenshots: [
+      ...g.screenshots,
+      {
+        kind: "image",
+        src: "/images/docs/pages/templates-preview-zoom.png",
+        alt: "Zoomed-in Bot Template Preview drawer showing key features, slash commands, and live Telegram bubble",
+        caption: "Zoom-In — Template Preview Drawer: inspect pre-configured /start, /help, /faq, and /support commands before clicking Use Template.",
+      },
+    ],
+  }),
+  "manage-edit-bot": (g) => ({
+    ...g,
+    badge: "Commands & Auto-Fill",
+    title: "Manage Bot, Commands & Image Auto-Fill",
+    purpose:
+      "Customize bot profile, avatar, smart slash commands (/describe, /ocr, /thumbnail, /remix), image-to-prompt auto-fill, welcome/fallback replies, and live Telegram sync.",
+    callouts: [
+      {
+        tone: "success",
+        badge: "New in v0.2.0",
+        title: "Slash Command Auto-Fill & Photo-to-Prompt Generation",
+        body: "Selecting commands like /describe, /ocr, /thumbnail, /remix, /stock, or /search now offers instant Telegram quick-fill buttons — and attaching a photo with any command automatically reads the image and drafts a tailored prompt.",
+      },
+      ...(g.callouts ?? []),
+    ],
+    screenshots: [
+      ...g.screenshots.slice(0, 2),
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-agents-commands-zoom.png",
+        alt: "Zoomed-in view of Commands auto-fill editor, reference photo studio, and live Telegram preview",
+        caption: "Zoom-In: configure slash command auto-fill prompts, creative reference photos, and preview Telegram replies before publishing.",
+      },
+      ...g.screenshots.slice(2),
+    ],
+    steps: [
+      ...g.steps,
+      {
+        title: "Enable Smart Command Auto-Fill & Image-to-Prompt",
+        detail:
+          "Use built-in commands like /describe, /ocr, /thumbnail, or custom slash commands. On Telegram, tapping a command surfaces quick-fill prompt chips — or attach an image with /describe or /ocr so the AI inspects the photo and auto-generates the prompt.",
+        tip: "Works seamlessly across Telegram chats, Model Playground (/), AI Agent Preview, and the Bot Wizard.",
+      },
+    ],
+  }),
+  "create-bot": (g) => ({
+    ...g,
+    badge: "AI Wizard & Creative Studios",
+    title: "Create Bot & Reference-Photo Studios",
+    purpose:
+      "Launch a Standard Telegram Bot or an AI Agent Bot with AI Auto-Fill, 28+ Agentic & Creative Studio templates, default reference-photo uploads, and /remix thumbnail workflows.",
+    callouts: [
+      {
+        tone: "info",
+        badge: "Creative Studios",
+        title: "ChatGPT-Style YouTube Thumbnails & /remix",
+        body: "Choose any of the 4 Creative Studio templates (YouTube Thumbnail, Poster, Logo, Banner), upload a default face or product reference photo once (or send per chat), and iterate with /remix using GPT-Image-2.6 or Gemini Nano Banana 2.1.",
+      },
+      ...(g.callouts ?? []),
+    ],
+    screenshots: [
+      ...g.screenshots,
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-agents-commands-zoom.png",
+        alt: "Zoomed-in AI Agent Wizard showing AI Auto-Fill, Commands, Reference Photo, and Preview",
+        caption: "Zoom-In: AI Agent Wizard with one-click AI Auto-Fill, Creative Studio reference photos, and live slash-command testing.",
+      },
+    ],
+    steps: [
+      ...g.steps,
+      {
+        title: "Use AI Auto-Fill & Reference Photos for Creative Studios",
+        detail:
+          "In the AI Agent Wizard, pick a Creative Studio or Agentic template, click Auto-fill with AI to generate instructions and slash commands, and optionally upload a default reference photo for consistent face/product thumbnails on Telegram.",
+      },
+    ],
+  }),
+  "knowledge-base": (g) => ({
+    ...g,
+    badge: "RAG & Scraping Watchdog",
+    purpose:
+      "Upload PDFs, Markdown, TXT files, or public web URLs into structured Knowledge Base collections with stall-proof scraping watchdogs so every AI agent stays grounded in verified facts.",
+    callouts: [
+      {
+        tone: "info",
+        badge: "Resilient Ingestion",
+        title: "Automatic URL Scraping Watchdog",
+        body: "Web page imports include per-page timeout watchdogs and stall recovery diagnostics so slow or blocked external sites never freeze your Knowledge Base processing queue.",
+      },
+      ...(g.callouts ?? []),
+    ],
+    screenshots: [
+      ...g.screenshots,
+      {
+        kind: "image",
+        src: "/images/docs/pages/kb-upload-zoom.png",
+        alt: "Zoomed-in Add Knowledge panel showing supported PDF, DOCX, XLSX, CSV, Slides, MD, JSON, HTML and Website/Sitemap crawler",
+        caption: "Zoom-In — Multi-Format Uploader & Website/Sitemap Scraper: drag files up to 10 MB or crawl websites with automatic stall recovery.",
+      },
+    ],
+  }),
+  "model-catalog": (g) => ({
+    ...g,
+    badge: "GPT-6 · Gemini 4 · OCR · BYOK",
+    title: "Model Catalog, OCR & Live API Keys",
+    purpose:
+      "Browse active OpenAI GPT-6/5.6, Google Gemini 4/3.8, OCR & Vision, image generation (GPT-Image-2.6 & Nano Banana 2.1), and free NVIDIA models — with live API key verification and status badges.",
+    callouts: [
+      {
+        tone: "success",
+        badge: "Latest Active Models",
+        title: "OpenAI GPT-6/5.6, Gemini 4/3.8 & Dedicated OCR",
+        body: "Deprecated GPT-4o/4.1 and Gemini 2.5 models have been retired. Use active GPT-6.2 Astra/Sol, GPT-6.1 Terra, GPT-6 Luna, GPT-5.6 Sol/Luna, Gemini 4 Carbon/Neon/Hydrogen, Gemini 3.8/3.6 Flash, GPT-Image-2.6, and Nano Banana 2.1 — plus dedicated OCR & Vision filtering for receipts, tables, and screenshots.",
+      },
+      {
+        tone: "info",
+        badge: "Live Key Health",
+        title: "Verify Paid API Keys With Instant Visual Indicators",
+        body: "Click OpenAI or Google Gemini inside Paid Provider API Keys (BYOK) to test your key live before saving. RelayNest persists Active, Invalid, Quota Exceeded, or Error badges across Model Catalog, Playground, and AI Agent Wizards.",
+      },
+    ],
+    screenshots: [
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-models.png",
+        alt: "RelayNest AI Model Catalog showing 31 active models, OpenAI Blossom mark, Google Gemini BYOK bar, and OCR & Vision filter",
+        caption: "Model Catalog (/ai/models): 31 active models across 12 providers with Paid Provider API Keys (BYOK) and OCR & Vision filtering.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-models-keys-zoom.png",
+        alt: "Zoomed-in view of Paid Provider API Keys BYOK status bar for OpenAI and Google Gemini",
+        caption: "Zoom-In — Paid Provider API Keys (BYOK): live status indicator dots for OpenAI and Google Gemini keys encrypted in Supabase.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-models-key-modal-zoom.png",
+        alt: "Zoomed-in OpenAI API Key live verification modal with Test Key and Verify & Save buttons",
+        caption: "Zoom-In — Live Key Verification Modal: click Test Key or Verify & Save to confirm your OpenAI or Gemini key is active before unlocking paid models.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-models-openai-zoom.png",
+        alt: "Zoomed-in OpenAI provider models showing GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna, GPT-5.6, and GPT-Image-2.6",
+        caption: "Zoom-In — Active OpenAI Models: official OpenAI Blossom branding across GPT-6/5.6 text, multimodal OCR, and GPT-Image-2.6 models.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-models-ocr-zoom.png",
+        alt: "Zoomed-in OCR & Vision filtered models across OpenAI, Google Gemini, and NVIDIA",
+        caption: "Zoom-In — OCR & Vision Filter: quickly isolate multimodal and OCR models for documents, receipts, screenshots, and visual chat.",
+      },
+    ],
+    steps: [
+      {
+        title: "Connect & Verify Paid Provider API Keys (BYOK)",
+        detail:
+          "Click OpenAI or Google Gemini in the Paid Provider API Keys card, paste your key, and click Test Key or Verify & Save. Live validation marks the key Active (green) and unlocks paid models across Bots, AI Agents, and Model Playground.",
+        tip: "Free open-source models from NVIDIA Build and partners continue working out of the box with zero API keys required.",
+      },
+      {
+        title: "Filter by OCR & Vision, Reasoning, Coding, or Image Generation",
+        detail:
+          "Use category pills like OCR & Vision, Thinking, Coding, or Image Generation — or click OpenAI, Google, or NVIDIA provider chips to compare context lengths, modalities, and pricing.",
+      },
+      {
+        title: "Inspect Capabilities & Launch in Playground",
+        detail:
+          "Click any model card to review input/output modalities, pricing, and live key status on the right panel, then click Playground to start chatting or upload an image immediately.",
+      },
+    ],
+  }),
+  "ai-agents-playground": (g) => ({
+    ...g,
+    badge: "Agentic AI & Auto-Fill",
+    title: "AI Agents, Agentic Analysis & Playground",
+    purpose:
+      "Build Agentic Telegram AI bots with structured closing 📊 Analysis, NSE/BSE/MSE market & web grounding, BYOK paid models, reference-photo studios, and `/` slash-command auto-fill in Model Playground.",
+    gif: {
+      kind: "gif",
+      src: "/images/docs/gifs/ai-playground.gif",
+      alt: "Recorded walkthrough of Model Playground slash command auto-fill and prompt generation",
+      caption: "Live Walkthrough: typing `/` inside Model Playground to trigger command auto-fill (/describe, /ocr, /thumbnail) and testing vision/AI replies.",
+    },
+    callouts: [
+      {
+        tone: "success",
+        badge: "Agentic AI Upgrade",
+        title: "Structured Closing 📊 Analysis on Every Agentic Template",
+        body: "All Agentic AI research, Indian stock market (NSE/BSE/MSE), crypto, news, and student templates automatically append a concise closing 📊 Analysis block summarizing key findings, risks, and citations.",
+      },
+      {
+        tone: "info",
+        badge: "Slash Auto-Fill",
+        title: "Type `/` or Attach an Image for Automatic Prompting",
+        body: "In Model Playground, Telegram Preview, and live Telegram chats, typing `/` opens quick-fill command templates — and attaching an image with `/describe` or `/ocr` auto-generates a tailored prompt from the image.",
+      },
+    ],
+    screenshots: [
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-playground.png",
+        alt: "RelayNest Model Playground with model switcher, Knowledge Base grounding, image attach, and prompt templates",
+        caption: "Model Playground (/ai/playground): test OpenAI, Gemini, or NVIDIA models live with image upload, OCR, and Knowledge Base grounding.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-playground-autofill-zoom.png",
+        alt: "Zoomed-in Model Playground composer showing / slash command auto-fill popover for /describe, /ocr, and /thumbnail",
+        caption: "Zoom-In — Playground Slash Command Auto-Fill: type `/` to pick `/describe`, `/ocr`, `/thumbnail`, `/stock`, or `/search` and auto-fill the prompt.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-agents.png",
+        alt: "RelayNest AI Agents directory listing configured Telegram AI assistants",
+        caption: "AI Agents (/ai): manage live Telegram AI assistants, linked models, spend status, and quick configuration.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/ai-agent-detail.png",
+        alt: "RelayNest AI Agent configuration and test console page",
+        caption: "Configure AI Agent (/ai/agents/[id]): edit system instructions, slash commands, reference photos, Knowledge Base, and test chat.",
+      },
+    ],
+    steps: [
+      {
+        title: "Use `/` Slash Command Auto-Fill & Image Upload in Playground",
+        detail:
+          "Pick any active model (including BYOK OpenAI GPT-6 or Gemini 4 OCR), type `/` in the prompt box to auto-fill `/describe`, `/ocr`, or `/thumbnail`, or attach an image so the model reads it and generates a ready prompt.",
+      },
+      {
+        title: "Launch Agentic AI Bots With Closing 📊 Analysis",
+        detail:
+          "Create an AI Agent from any Market, News, Research, or Creative Studio template. Live web & NSE/BSE/MSE market feeds run automatically and conclude every report with a structured 📊 Analysis summary.",
+      },
+      {
+        title: "Verify Knowledge Grounding & Publish to Telegram",
+        detail:
+          "Attach Knowledge Base collections, test commands in the built-in Telegram Preview, and toggle Active to answer real Telegram users 24/7.",
+      },
+    ],
+  }),
+  analytics: (g) => ({
+    ...g,
+    badge: "INR/USD & Spend Limits",
+    title: "Analytics, Token Charges & Paid Spend Limits",
+    purpose:
+      "Track bot executions, exact AI input/output tokens, and paid model charges side by side in INR (₹) and USD ($), and enforce hard monthly spend limits with automatic multi-channel alerts.",
+    callouts: [
+      {
+        tone: "danger",
+        badge: "Hard Spend Guardrail",
+        title: "Automatic Hard Stop When Paid Model Limit Is Reached",
+        body: "Set a monthly cap per paid model (or global paid budget) in INR (₹) or USD ($). The instant your spend reaches 100%, RelayNest blocks further paid model calls (`402 PAID_SPEND_LIMIT_REACHED`) with zero silent overage — and simultaneously sends a Brevo Email, In-App Bell alert, Browser Push notification, and Telegram chat notice naming the exact model.",
+      },
+      {
+        tone: "info",
+        badge: "Dual Currency",
+        title: "Live INR (₹) & USD ($) Token Metering",
+        body: "Switch effortlessly between Indian Rupees (₹) and US Dollars ($) to see exact prompt tokens, completion tokens, and estimated charges per OpenAI or Google Gemini model.",
+      },
+    ],
+    screenshots: [
+      {
+        kind: "image",
+        src: "/images/docs/pages/analytics.png",
+        alt: "RelayNest Analytics dashboard showing executions, outcomes, token usage, and INR/USD paid model tracking",
+        caption: "Analytics (/analytics): inspect execution trends, command breakdowns, and live AI token consumption.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/analytics-budget-zoom.png",
+        alt: "Zoomed-in Paid Model Spend Limits and INR/USD token charges table inside Analytics",
+        caption: "Zoom-In — INR (₹) & USD ($) Token Charges & Paid Spend Limits: toggle currency, inspect per-model token cost, and configure hard monthly spend caps.",
+      },
+    ],
+    steps: [
+      {
+        title: "Review Token Usage & Charges in INR (₹) or USD ($)",
+        detail:
+          "Open Analytics and scroll to AI Token Usage & Paid Model Spend. Use the INR (₹) / USD ($) switcher to inspect input tokens, output tokens, and exact model charges over 7-day or 30-day windows.",
+      },
+      {
+        title: "Configure Hard Monthly Spend Limits for Paid Models",
+        detail:
+          "Click Set Spend Limit for any OpenAI or Google Gemini model (or workspace-wide paid cap), enter your INR or USD ceiling, and save. A live progress bar tracks utilization in real time.",
+      },
+      {
+        title: "Automatic Multi-Channel Limit Alerts & Hard Stop",
+        detail:
+          "When a paid model reaches its configured limit, it stops immediately across Playground and Telegram. You receive an Email alert, an In-App Bell & OS Browser Push notification, and Telegram users see a clear credit-limit notice until you raise or reset the limit.",
+      },
+    ],
+  }),
+  integrations: (g) => ({
+    ...g,
+    screenshots: [
+      ...g.screenshots,
+      {
+        kind: "image",
+        src: "/images/docs/pages/integrations-webhooks-zoom.png",
+        alt: "Zoomed-in Incoming Webhooks, Outbound Channel Integrations, and signed cURL verification guide",
+        caption: "Zoom-In — Signed Incoming & Outbound Webhooks: provision X-RelayNest-Secret endpoints and copy verified cURL & HMAC snippets.",
+      },
+    ],
+  }),
+  "api-integrations": (g) => ({
+    ...g,
+    screenshots: [
+      ...g.screenshots,
+      {
+        kind: "image",
+        src: "/images/docs/pages/swagger-execute-zoom.png",
+        alt: "Zoomed-in In-App Swagger UI showing Authorize Bearer Key, Download openapi.json, and live GET /api/v1/bots parameters",
+        caption: "Zoom-In — Interactive OpenAPI 3.1 Swagger UI: authorize your workspace Bearer key and run live requests directly inside RelayNest.",
+      },
+    ],
+  }),
+  "settings-billing": (g) => ({
+    ...g,
+    badge: "Android 16+ · Windows · iOS Push",
+    title: "Settings, Browser Push Notifications & Billing",
+    purpose:
+      "Configure native browser push notifications across Windows, macOS, all Android devices & Android 13–16+ browsers (Chrome, Edge, Samsung Internet, Firefox & WebAPKs), and iOS Home Screen PWAs — alongside email & in-app triggers, security, and INR billing.",
+    callouts: [
+      {
+        tone: "success",
+        badge: "All Android 13–16+ & Desktop",
+        title: "Pre-Warmed Service Worker Push Across Windows, Android 16+ & iOS",
+        body: "Open Settings -> Notifications and toggle Browser & Mobile Notifications ON. On all Android devices (including Android 13, 14, 15, and 16+ Chrome, Edge, Samsung Internet, Firefox & installed PWAs), RelayNest pre-activates /sw.js, detects Android Client Hints versions, adds haptic vibration & action buttons, and guides in-app WebView or OS POST_NOTIFICATIONS settings automatically.",
+      },
+      ...(g.callouts ?? []),
+    ],
+    screenshots: [
+      {
+        kind: "image",
+        src: "/images/docs/pages/settings-notifications.png",
+        alt: "RelayNest Settings Notifications page showing Browser & Mobile Notifications card alongside Email and In-App controls",
+        caption: "Notifications (/settings/notifications): enable Windows, Android 13–16+ & iOS browser alerts, send a Test Alert, and control Email vs In-App triggers per event.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/notifications-browser-zoom.png",
+        alt: "Zoomed-in Browser & Mobile Notifications card covering Windows Action Center, macOS, all Android 13-16+ browsers, and iOS PWA",
+        caption: "Zoom-In — Desktop & Cross-Device Browser Push Card: one-click toggle and Send Test Alert across Windows, macOS, Android, and iOS.",
+      },
+      {
+        kind: "image",
+        src: "/images/docs/pages/notifications-android16-zoom.png",
+        alt: "Zoomed-in Android 16 mobile view of Browser & Mobile Notifications showing Android 16 Ready badge and Send Test Alert button",
+        caption: "Zoom-In — Android 16+ Mobile View: automatic Android 16 Ready detection via User-Agent Client Hints, active Service Worker delivery, and touch-friendly controls.",
+      },
+      ...g.screenshots.filter((s) => s.src !== "/images/docs/pages/settings-notifications.png"),
+    ],
+    steps: [
+      {
+        title: "Enable Native Browser Push on Windows, Android 13–16+ & iOS",
+        detail:
+          "Navigate to Settings -> Notifications, turn on Browser & Mobile Notifications, approve the prompt, and click Send Test Alert. On Android 13–16+ (Chrome, Samsung Internet, Edge, Firefox), use a full Android browser (not an in-app WebView) and keep browser app notifications enabled in Android Settings. On iOS Safari, tap Share -> Add to Home Screen first.",
+      },
+      ...g.steps,
+    ],
+  }),
+  "security-compliance": (g) => ({
+    ...g,
+    callouts: [
+      {
+        tone: "success",
+        badge: "Automated CI/CD Release",
+        title: "Auto-Tagged GitHub Releases Synced With package.json",
+        body: "Whenever package.json version changes on main, .github/workflows/release.yml runs pnpm audit:compliance, typecheck, and tests, pushes an annotated vX.Y.Z Git tag, and publishes a GitHub Release with detailed Added/Changed/Fixed/Removed changelogs, app features, routes, API endpoints, and Supabase migrations generated via scripts/generate-release-notes.mjs.",
+      },
+      ...(g.callouts ?? []),
+    ],
+    steps: [
+      ...g.steps,
+      {
+        title: "Automated CI/CD Tagging & Synced GitHub Releases",
+        detail:
+          "Preview upcoming GitHub release notes locally anytime with `pnpm release:notes`. Merging a `package.json` version bump to `main` automatically tags `v<version>` and publishes the synced GitHub Release after all security, accessibility, and test gates pass.",
+      },
+    ],
+  }),
+};
+
+const V020_CHANGELOG_MOBILE_GUIDE: PageGuide = {
+  id: "changelog-mobile",
+  group: "Start Here",
+  route: "/changelog · CI/CD Releases · Mobile PWA",
+  badge: "New in v0.2.0",
+  title: "Changelog, CI/CD Releases & Mobile PWA",
+  purpose:
+    "Explore every shipped release on /changelog and the auto-updated What's New landing showcase, ship synced GitHub tags & detailed release notes automatically on package.json bumps, and enjoy smooth Android 16+ & iOS Safari touch and video fullscreen UX.",
+  iconKey: "sparkles",
+  gif: {
+    kind: "gif",
+    src: "/images/docs/gifs/changelog.gif",
+    alt: "Recorded walkthrough filtering /changelog releases, viewing Automated CI/CD Release Sync, and touring the dynamic What's New section",
+    caption: "Live Walkthrough: searching & filtering /changelog by category, inspecting Automated CI/CD Release Sync, and exploring the auto-synced What's New landing section.",
+  },
+  callouts: [
+    {
+      tone: "info",
+      badge: "Auto-Synced Showcase & GitHub CI/CD",
+      title: "Dynamic What's New + Automated GitHub Releases",
+      body: "Both the landing page's What's New showcase and /changelog auto-sync with live model/template counts. On GitHub, bumping package.json on main automatically tags vX.Y.Z and publishes a GitHub Release with full Added/Changed/Fixed/Removed changelogs, app features, routes, APIs, and database migrations.",
+    },
+    {
+      tone: "success",
+      badge: "Android 16+ & iOS Ready",
+      title: "Zero-Zoom Touch Inputs, Push Alerts & Native Video Fullscreen",
+      body: "Every public, auth, and dashboard screen uses 100dvh safe-area layouts, 16px touch inputs, tactile press animations, native iOS webkitEnterFullscreen + CSS viewport fallback, and cross-browser Android 13–16+ / iOS PWA push notifications.",
+    },
+  ],
+  screenshots: [
+    {
+      kind: "image",
+      src: "/images/docs/pages/changelog.png",
+      alt: "RelayNest Product Changelog page with live model/template stats, search bar, and category filters",
+      caption: "Product Changelog (/changelog): navigable directly from the top header with search, category pills, and live release timeline.",
+    },
+    {
+      kind: "image",
+      src: "/images/docs/pages/changelog-filters-zoom.png",
+      alt: "Zoomed-in Product Changelog live counters, keyword search bar, and category filter tabs",
+      caption: "Zoom-In — Changelog Live Counters & Category Filters: filter releases by AI Models, Telegram & Agents, Creative Studio, Analytics & Limits, Notifications & UX, or Security & Infra.",
+    },
+    {
+      kind: "image",
+      src: "/images/docs/pages/changelog-cicd-zoom.png",
+      alt: "Zoomed-in Automated CI/CD GitHub Tagging & Detailed Release Notes Sync card inside /changelog",
+      caption: "Zoom-In — Automated CI/CD GitHub Release Sync: package.json version changes on main auto-tag vX.Y.Z and publish full changelogs & codebase diffs to GitHub Releases.",
+    },
+    {
+      kind: "image",
+      src: "/images/docs/pages/whats-new-live-zoom.png",
+      alt: "Zoomed-in Dynamic What's New live platform stats strip and Latest Models ticker on the landing page",
+      caption: "Zoom-In — Dynamic What's New Live Strip: auto-updates active model counts, OCR models, AI templates, and newest model links directly from the live catalog.",
+    },
+    {
+      kind: "image",
+      src: "/images/docs/pages/landing-whats-new.png",
+      alt: "Dynamic What's New section on the RelayNest landing page highlighting latest shipped models and features",
+      caption: "Dynamic What's New Section: interactive feature showcase right on the RelayNest homepage.",
+    },
+  ],
+  steps: [
+    {
+      title: "Browse Releases on /changelog or Homepage What's New",
+      detail:
+        "Click Changelog (with the New badge) in the landing page header or workspace footer to search releases by keyword or filter across all 6 feature categories.",
+    },
+    {
+      title: "Ship Synced GitHub Tags & Releases Automatically",
+      detail:
+        "Update the SemVer version in `package.json` (in lockstep with `app-version.ts` and `CHANGELOG.md`), preview notes locally via `pnpm release:notes`, and push to `main`. GitHub Actions (`.github/workflows/release.yml`) automatically verifies tests, pushes the `v<version>` tag, and publishes a full GitHub Release.",
+    },
+    {
+      title: "Install on Android 13–16+ or iOS for Native App Experience",
+      detail:
+        "Open RelayNest in Android Chrome/Edge/Samsung Internet/Firefox or iOS Safari, tap Install / Add to Home Screen, and enjoy notch-safe layouts, tactile touch animations, native video fullscreen, and OS-level push notifications.",
+    },
+  ],
+};
+
+const V020_GUIDES: PageGuide[] = [
+  ...V010_GUIDES.slice(0, 2).map((g) => (V020_OVERRIDES[g.id] ? V020_OVERRIDES[g.id]!(g) : g)),
+  V020_CHANGELOG_MOBILE_GUIDE,
+  ...V010_GUIDES.slice(2).map((g) => (V020_OVERRIDES[g.id] ? V020_OVERRIDES[g.id]!(g) : g)),
+];
+
 // Frozen archive of v0.0.9 documentation so historical version views never mutate when new releases launch.
 const V009_GUIDES: PageGuide[] = V010_GUIDES.filter(
   (g) => !["manage-edit-bot", "api-integrations", "security-compliance"].includes(g.id),
@@ -912,10 +1449,27 @@ export const DOC_RELEASES: DocsReleaseVersion[] = [
   {
     version: APP_VERSION,
     label: `v${APP_VERSION} (Current)`,
-    releasedAt: "November 24, 2026",
+    releasedAt: "December 5, 2026",
     isCurrent: true,
     summary:
-      "Current workspace release featuring Live Supabase API Keys, In-App Swagger UI, Signed Webhooks & Integrations, Real-Time Bell Notifications, Two-Way Telegram Sync, and GIGW/WCAG/VA-CA Compliance.",
+      "Latest workspace release featuring Active OpenAI GPT-6/5.6 & Google Gemini 4/3.8 OCR Models, Live BYOK API Key Verification, Telegram Command Auto-Fill & Image-to-Prompt, Reference-Photo Thumbnails & /remix, Agentic Closing Analysis, INR/USD Hard Paid Spend Limits, Windows/Android 13–16+/iOS PWA Browser Push Notifications, Automated CI/CD GitHub Releases, Changelog, and Mobile Touch & Video Fullscreen.",
+    highlights: [
+      "OpenAI GPT-6 & Gemini 4 OCR",
+      "Live BYOK Key Checks",
+      "Command Auto-Fill",
+      "INR/USD Spend Limits",
+      "Android 16+ & iOS Push",
+      "Auto CI/CD Releases",
+    ],
+    guides: V020_GUIDES,
+  },
+  {
+    version: "0.1.0",
+    label: "v0.1.0 (Archived)",
+    releasedAt: "November 24, 2026",
+    isCurrent: false,
+    summary:
+      "Previous workspace release introducing Live Supabase API Keys, In-App Swagger UI, Signed Webhooks & Integrations, Real-Time Bell Notifications, Two-Way Telegram Sync, and GIGW/WCAG/VA-CA Compliance.",
     highlights: ["Live API Keys", "In-App Swagger UI", "Signed Webhooks", "Two-Way Sync", "GIGW / WCAG AA"],
     guides: V010_GUIDES,
   },

@@ -8,27 +8,29 @@ export const TemplatesScene: React.FC = () => {
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
       <ScreenShowcaseCard
-        eyebrow="Bot Templates Library"
-        title="Start Faster with Ready-Made Bots"
+        eyebrow="Bot &amp; Creative Studio Templates"
+        title="Launch Support, Research &amp; Thumbnail Studios"
         primaryScreen="screens/templates.png"
+        secondaryScreen="screens/bots-new-ai.png"
+        switchFrame={165}
         accentShift={-60}
         features={[
           {
             badge: "Proven Starters",
-            title: "Support, FAQ & Community",
-            detail: "Launch customer support, auto-FAQ, welcome, alerts, or lead capture bots right away.",
+            title: "Support, FAQ & Market Bots",
+            detail: "Launch support desks, auto-FAQs, NSE/BSE research bots, and lead capture flows immediately.",
             accent: RN_COLORS.cyan,
           },
           {
-            badge: "Live Preview",
-            title: "Try Sample Chats First",
-            detail: "Check included slash commands and sample conversations before creating your bot.",
+            badge: "Creative Studios",
+            title: "Reference-Photo Thumbnails",
+            detail: "Attach a face or product photo to generate YouTube thumbnails, posters, and /remix edits.",
             accent: RN_COLORS.lavender,
           },
           {
-            badge: "Customizable",
-            title: "Make It Yours in 1 Click",
-            detail: "Every welcome message, menu button, and reply can be tailored inside the visual builder.",
+            badge: "AI Auto-Fill Wizard",
+            title: "Customize in 1 Click",
+            detail: "Let AI auto-fill instructions, greetings, and slash commands before publishing to Telegram.",
             accent: RN_COLORS.ok,
           },
         ]}

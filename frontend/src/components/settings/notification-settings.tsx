@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  AlertTriangle, Bell, BellOff, BookOpen, Bot, Calendar, Check, CheckCheck, CheckCircle2, CreditCard, Globe, KeyRound,
-  Loader2, LogIn, Mail, Megaphone, Moon, Plug, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Sparkles, Tag, Trash2,
+  AlertTriangle, Bell, BellOff, BellRing, BookOpen, Bot, Calendar, Check, CheckCheck, CheckCircle2, CreditCard, Globe, KeyRound,
+  Loader2, LogIn, Mail, Megaphone, MonitorSmartphone, Moon, Plug, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Sparkles, Tag, Trash2,
   Users, Workflow, Zap, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -30,6 +30,18 @@ import { Select } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
+import {
+  detectNotificationEnvironment,
+  detectNotificationEnvironmentAsync,
+  getBrowserNotificationStatus,
+  isBrowserNotifyEnabled,
+  registerNotificationServiceWorker,
+  requestBrowserNotificationPermission,
+  setBrowserNotifyEnabled,
+  showBrowserNotification,
+  type BrowserNotifyStatus,
+  type NotificationEnvironment,
+} from "@/lib/browser-notifications";
 import { cn } from "@/lib/utils";
 
 type Row<K extends string> = readonly [
@@ -196,6 +208,77 @@ export function NotificationSettings({
   const [resetting, setResetting] = React.useState(false);
   const [recent, setRecent] = React.useState<RecentNotification[] | null>(null);
   const [clearingRead, setClearingRead] = React.useState(false);
+  const [browserStatus, setBrowserStatus] = React.useState<BrowserNotifyStatus>("default");
+  const [browserDeviceEnabled, setBrowserDeviceEnabled] = React.useState(false);
+  const [browserEnv, setBrowserEnv] = React.useState<NotificationEnvironment>(() => detectNotificationEnvironment());
+  const [testingBrowser, setTestingBrowser] = React.useState(false);
+
+  const refreshBrowserStatus = React.useCallback(() => {
+    setBrowserStatus(getBrowserNotificationStatus());
+    setBrowserDeviceEnabled(isBrowserNotifyEnabled());
+  }, []);
+
+  React.useEffect(() => {
+    refreshBrowserStatus();
+    // Pre-register /sw.js immediately so Android 13–16+ browsers always have an active service worker ready.
+    void registerNotificationServiceWorker();
+    void detectNotificationEnvironmentAsync().then(setBrowserEnv);
+    if (draft.browserPush && getBrowserNotificationStatus() === "granted") {
+      setBrowserNotifyEnabled(true);
+      refreshBrowserStatus();
+    }
+    window.addEventListener("rn:browser-notify-changed", refreshBrowserStatus);
+    return () => window.removeEventListener("rn:browser-notify-changed", refreshBrowserStatus);
+  }, [draft.browserPush, refreshBrowserStatus]);
+
+  async function toggleBrowserPush(next: boolean) {
+    if (!next) {
+      setBrowserNotifyEnabled(false);
+      upd({ browserPush: false });
+      refreshBrowserStatus();
+      toast.info("Browser notifications paused on this device.");
+      return;
+    }
+    const res = await requestBrowserNotificationPermission();
+    refreshBrowserStatus();
+    if (res.ok) {
+      upd({ browserPush: true });
+      toast.success(res.message);
+      void showBrowserNotification({
+        title: "RelayNest Browser Notifications Enabled",
+        body: "Desktop (Windows/macOS) and mobile alerts are active for your workspace.",
+        url: "/settings/notifications",
+        tag: "rn-browser-test-enable",
+      });
+    } else {
+      toast.error(res.message);
+    }
+  }
+
+  async function sendTestBrowserPush() {
+    setTestingBrowser(true);
+    try {
+      if (!isBrowserNotifyEnabled()) {
+        const req = await requestBrowserNotificationPermission();
+        refreshBrowserStatus();
+        if (!req.ok) {
+          toast.error(req.message);
+          return;
+        }
+        upd({ browserPush: true });
+      }
+      const ok = await showBrowserNotification({
+        title: "RelayNest Test Notification",
+        body: "Live Windows & mobile browser notifications are working! Click to open Analytics.",
+        url: "/analytics",
+        tag: `rn-test-${Date.now()}`,
+      });
+      if (ok) toast.success("Test notification dispatched to your OS notification center.");
+      else toast.error("Your browser blocked the notification. Check system Do Not Disturb or site permissions.");
+    } finally {
+      setTestingBrowser(false);
+    }
+  }
 
   // In demo mode without Supabase, load any locally cached notification settings.
   React.useEffect(() => {
@@ -322,6 +405,96 @@ export function NotificationSettings({
           ) : null}
         </div>
       </div>
+
+      <Card className="p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <IconTile size="lg" tone={browserDeviceEnabled ? "success" : "primary"}><MonitorSmartphone /></IconTile>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold">Browser &amp; Mobile Notifications</h2>
+                <Badge
+                  tone={
+                    browserDeviceEnabled
+                      ? "success"
+                      : browserStatus === "denied" || browserStatus === "insecure-context"
+                        ? "danger"
+                        : browserStatus === "ios-install-required" || browserStatus === "android-webview"
+                          ? "warning"
+                          : "neutral"
+                  }
+                  dot={browserDeviceEnabled}
+                >
+                  {browserDeviceEnabled
+                    ? browserEnv.platform === "android" && browserEnv.androidMajorVersion
+                      ? `Active · Android ${browserEnv.androidMajorVersion}`
+                      : "Active on this device"
+                    : browserStatus === "denied"
+                      ? "Blocked in Browser"
+                      : browserStatus === "android-webview"
+                        ? "Open in Android Browser"
+                        : browserStatus === "ios-install-required"
+                          ? "iOS: Add to Home Screen"
+                          : browserStatus === "insecure-context"
+                            ? "HTTPS Required"
+                            : browserStatus === "unsupported"
+                              ? "Unsupported Browser"
+                              : "Not Enabled"}
+                </Badge>
+                {browserEnv.platform === "android" && (
+                  <Badge tone="info">
+                    {browserEnv.androidMajorVersion
+                      ? `Android ${browserEnv.androidMajorVersion} Ready`
+                      : "Android 13–16+ Ready"}
+                  </Badge>
+                )}
+              </div>
+              <p className="max-w-2xl text-xs leading-relaxed text-foreground/75">
+                Receive native system notifications on <strong>Windows Action Center</strong>, <strong>macOS</strong>, <strong>all Android devices &amp; Android 13–16+ browsers (Chrome, Edge, Samsung Internet, Firefox &amp; installed PWAs)</strong>, and <strong>iPhone / iPad (iOS Home Screen PWA)</strong> for bot sync events, AI spend limits, failures, and billing alerts.
+              </p>
+              {browserStatus === "android-webview" && (
+                <p className="text-xs font-medium text-warn">
+                  You are viewing RelayNest inside an Android in-app browser. Open RelayNest in <strong>Chrome, Samsung Internet, Edge, or Firefox</strong> (or install it to your Home Screen) to receive native Android system notifications.
+                </p>
+              )}
+              {browserStatus === "ios-install-required" && (
+                <p className="text-xs font-medium text-warn">
+                  On iOS Safari: tap the Share button &rarr; <strong>Add to Home Screen</strong>, then launch RelayNest from your Home Screen to enable iOS push alerts.
+                </p>
+              )}
+              {browserStatus === "denied" && (
+                <p className="text-xs font-medium text-bad">
+                  {browserEnv.platform === "android"
+                    ? "Notifications are blocked on Android. Tap the site tune/lock icon -> Permissions -> Notifications -> Allow, and check Android Settings -> Apps -> your browser -> Notifications (Android 13–16+)."
+                    : "Notifications are blocked by your browser. Click the site settings / lock icon in your address bar and change Notifications to Allow."}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={testingBrowser || browserStatus === "unsupported" || browserStatus === "denied"}
+              onClick={() => void sendTestBrowserPush()}
+            >
+              {testingBrowser ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <BellRing className="size-3.5" aria-hidden />}
+              Send Test Alert
+            </Button>
+            <div className="flex items-center gap-2">
+              <Switch
+                label="Enable browser and mobile notifications"
+                checked={browserDeviceEnabled && draft.browserPush}
+                disabled={browserStatus === "unsupported"}
+                onCheckedChange={(v) => void toggleBrowserPush(v)}
+              />
+              <span className="text-xs font-semibold">{browserDeviceEnabled && draft.browserPush ? "Enabled" : "Off"}</span>
+            </div>
+          </div>
+        </div>
+      </Card>
 
       <div className="grid-cols-1 grid gap-5 xl:grid-cols-2">
         <Group

@@ -8,29 +8,29 @@ export const AiStudioScene: React.FC = () => {
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
       <ScreenShowcaseCard
-        eyebrow="Model Catalog &amp; Playground"
-        title="Choose &amp; Test Smart AI Models Live"
+        eyebrow="OpenAI, Gemini &amp; NVIDIA Catalog"
+        title="Latest LLM, Vision, OCR &amp; BYOK API Keys"
         primaryScreen="screens/ai-models.png"
         secondaryScreen="screens/ai-playground.png"
         switchFrame={165}
         accentShift={70}
         features={[
           {
-            badge: "Model Catalog",
-            title: "Top AI Partners Built In",
-            detail: "Compare fast and creative AI models from Google, NVIDIA, Meta, and Mistral.",
+            badge: "Active Flagships + OCR",
+            title: "GPT-6/5.6, Gemini 4 & NVIDIA",
+            detail: "Run text, multimodal, OCR, and image generation models including Nano Banana 2.1 & GPT-Image-2.6.",
             accent: RN_COLORS.cyan,
           },
           {
-            badge: "Live Playground",
-            title: "Test Conversations First",
-            detail: "Tune instructions, tone, and reply style right inside your browser before going live.",
+            badge: "Live Key Verification",
+            title: "Verified Paid Provider Badges",
+            detail: "Add OpenAI or Gemini keys with instant Active / Invalid / Quota visual checks across your workspace.",
             accent: RN_COLORS.lavender,
           },
           {
-            badge: "Your Brand Voice",
-            title: "Friendly, Accurate Answers",
-            detail: "Control how your bot greets customers and handles tricky questions.",
+            badge: "Playground Auto-Fill",
+            title: "Slash Commands & Vision Chat",
+            detail: "Type / for instant prompt templates, upload images for OCR, and test Knowledge Base replies live.",
             accent: RN_COLORS.ok,
           },
         ]}

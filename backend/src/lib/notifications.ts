@@ -74,6 +74,7 @@ export const inappNotificationPrefsSchema = z.object(inappPrefsShape);
 export const notificationSettingsSchema = z.object({
   email: emailNotificationPrefsSchema.default(() => emailNotificationPrefsSchema.parse({})),
   inapp: inappNotificationPrefsSchema.default(() => inappNotificationPrefsSchema.parse({})),
+  browserPush: z.boolean().default(false),
   frequency: z.enum(NOTIFICATION_FREQUENCY_CHOICES).default("immediately"),
   disableNonCritical: z.boolean().default(false),
   quiet: z.boolean().default(true),
@@ -96,6 +97,7 @@ export const notificationSettingsPatchSchema = z
         z.ZodOptional<z.ZodBoolean>
       >,
     ).optional(),
+    browserPush: z.boolean().optional(),
     frequency: z.enum(NOTIFICATION_FREQUENCY_CHOICES).optional(),
     disableNonCritical: z.boolean().optional(),
     quiet: z.boolean().optional(),
@@ -247,7 +249,7 @@ export function parseNotificationSettings(raw: unknown): NotificationSettings {
   }
 
   const cleaned: Record<string, unknown> = { email, inapp };
-  for (const key of ["frequency", "disableNonCritical", "quiet", "from", "to", "timezone"] as const) {
+  for (const key of ["browserPush", "frequency", "disableNonCritical", "quiet", "from", "to", "timezone"] as const) {
     if (key in input) {
       const res = notificationSettingsSchema.shape[key].safeParse(input[key]);
       if (res.success) cleaned[key] = res.data;

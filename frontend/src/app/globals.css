@@ -83,7 +83,15 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-html { color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 88px; }
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+  scroll-padding-top: 88px;
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 html.light { color-scheme: light; }
 
 body {
@@ -92,7 +100,56 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
+  max-width: 100%;
+  min-height: 100dvh;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* iOS & Mobile touch polish: eliminate 300ms delay, prevent Safari input zoom, tactile press feedback & safe-area support */
+@layer base {
+  a, button, summary, [role="button"], [role="tab"], [role="switch"] {
+    touch-action: manipulation;
+  }
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+}
+
+/* Tactile spring touch micro-interactions on mobile & touch devices */
+@media (hover: none) and (pointer: coarse) {
+  .tilt { transform: none !important; }
+  .tilt-glare { display: none !important; }
+  .lift:hover { transform: none; }
+  .lift:active,
+  .rn-touch-card:active,
+  a.card:active,
+  button.card:active,
+  details.card > summary:active {
+    transform: scale(0.985);
+    transition: transform 0.16s var(--ease-out-expo);
+  }
+  button:not(:disabled):active,
+  a:not(.no-touch-press):active {
+    transform: scale(0.97);
+    transition: transform 0.14s var(--ease-out-expo);
+  }
+  .hero-grid {
+    transform: perspective(520px) rotateX(62deg) scale(1.25);
+  }
+}
+
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.rn-touch-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+.rn-touch-card {
+  transition: transform 0.22s var(--ease-out-expo), border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
 /* Ambient glow. A single fixed layer, no blur filter, so scrolling stays cheap. */

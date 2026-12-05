@@ -8,29 +8,31 @@ export const AnalyticsScene: React.FC = () => {
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
       <ScreenShowcaseCard
-        eyebrow="Analytics, Settings &amp; Plans"
-        title="Track Growth &amp; Scale with Simple Plans"
+        eyebrow="INR/USD Analytics &amp; Hard Spend Limits"
+        title="Meter Tokens &amp; Enforce Paid Model Budgets"
         primaryScreen="screens/analytics.png"
-        secondaryScreen="screens/settings-billing.png"
-        switchFrame={138}
+        secondaryScreen="screens/analytics-budget.png"
+        tertiaryScreen="screens/settings-billing.png"
+        switchFrame={120}
+        thirdSwitchFrame={225}
         accentShift={-40}
         features={[
           {
-            badge: "Analytics & Insights",
-            title: "Messages, Outcomes & Trends",
-            detail: "See top user commands, bot reliability, and activity across 7-day or 30-day charts.",
+            badge: "Dual-Currency Metering",
+            title: "Tokens & Cost in INR ₹ & USD $",
+            detail: "Track exact input/output tokens and spend per paid OpenAI or Gemini model in real time.",
             accent: RN_COLORS.cyan,
           },
           {
-            badge: "Workspace Controls",
-            title: "Team, Security & Alerts",
-            detail: "Manage team members, notification preferences, themes, and connected tools cleanly.",
+            badge: "Hard Budget Guardrail",
+            title: "Auto-Stop + Multi-Channel Alert",
+            detail: "When a paid limit is reached, execution halts immediately with Email, In-App, Browser & Telegram notices.",
             accent: RN_COLORS.lavender,
           },
           {
-            badge: "INR Billing · USD Coming Soon",
-            title: "Free, Pro & Business Plans",
-            detail: "Start free forever, or pay in INR (₹) via Card or UPI QR. USD ($) billing is coming soon.",
+            badge: "Simple Workspace Plans",
+            title: "Free, Pro & Business (INR / UPI)",
+            detail: "Start free or upgrade via Card, NetBanking, or UPI QR with instant plan enforcement.",
             accent: RN_COLORS.ok,
           },
         ]}

@@ -6,6 +6,11 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  enterSmartVideoFullscreen,
+  exitSmartVideoFullscreen,
+  getActiveFullscreenElement,
+} from "@/lib/video-fullscreen";
 import { cn } from "@/lib/utils";
 
 export interface FullscreenMediaItem {
@@ -72,7 +77,7 @@ export function FullscreenMediaModal({
   const current = items[index];
 
   const closeCleanly = React.useCallback(() => {
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    if (getActiveFullscreenElement()) void exitSmartVideoFullscreen(videoRef.current);
     onClose();
   }, [onClose]);
 
@@ -88,24 +93,29 @@ export function FullscreenMediaModal({
 
   const toggleBrowserFullscreen = React.useCallback(async () => {
     try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      } else if (containerRef.current?.requestFullscreen) {
-        await containerRef.current.requestFullscreen();
+      if (getActiveFullscreenElement()) {
+        await exitSmartVideoFullscreen(videoRef.current);
+      } else {
+        await enterSmartVideoFullscreen(
+          containerRef.current,
+          current?.kind === "video" ? videoRef.current : null,
+        );
       }
     } catch {
       // Ignore if browser blocks native fullscreen
     }
-  }, []);
+  }, [current?.kind]);
 
   React.useEffect(() => {
     closeBtnRef.current?.focus();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onFs = () => setNativeFs(Boolean(document.fullscreenElement));
+    const onFs = () => setNativeFs(Boolean(getActiveFullscreenElement()));
     document.addEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
     return () => {
       document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
       document.body.style.overflow = prevOverflow;
     };
   }, []);
@@ -171,7 +181,7 @@ export function FullscreenMediaModal({
       aria-modal="true"
       aria-label={`Fullscreen viewer: ${displayLabel}`}
       style={{ zIndex: 2147483000, backgroundColor: "#050512" }}
-      className="fixed inset-0 flex flex-col p-4 sm:p-6"
+      className="fixed inset-0 flex h-[100dvh] w-[100dvw] flex-col p-3 sm:p-6 safe-top safe-bottom"
     >
       {/* Top Bar — always pinned above site headers */}
       <div className="mx-auto flex w-full max-w-6xl shrink-0 flex-wrap items-center justify-between gap-3 pb-3">

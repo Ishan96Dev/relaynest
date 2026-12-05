@@ -8,29 +8,31 @@ export const DashboardScene: React.FC = () => {
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
       <ScreenShowcaseCard
-        eyebrow="Overview &amp; Alerts"
+        eyebrow="Overview, Bell &amp; Browser Push"
         title="Your Entire Bot Workspace at a Glance"
         primaryScreen="screens/dashboard.png"
         secondaryScreen="screens/notifications-bell.png"
-        switchFrame={165}
+        tertiaryScreen="screens/settings-notifications.png"
+        switchFrame={130}
+        thirdSwitchFrame={210}
         accentShift={40}
         features={[
           {
             badge: "Live Snapshot",
             title: "Active Bots & Messages",
-            detail: "See how many bots are online, messages answered, and runs completed each day.",
+            detail: "Track live bots, Google SSO workspaces, answered messages, and execution trends at a glance.",
             accent: RN_COLORS.cyan,
           },
           {
-            badge: "Quick Shortcuts",
-            title: "One-Click Actions",
-            detail: "Jump straight into creating a bot, browsing templates, or starting a workflow.",
+            badge: "Windows · Android 16+ · iOS",
+            title: "OS-Level Browser Alerts",
+            detail: "Pre-warmed Service Worker push alerts across Windows, all Android 13–16+ browsers, and iOS PWAs.",
             accent: RN_COLORS.lavender,
           },
           {
-            badge: "Header Bell",
-            title: "Instant Notifications",
-            detail: "Get notified immediately when bots connect, updates save, or billing changes.",
+            badge: "Instant Warnings",
+            title: "Sync & Spend Limit Alerts",
+            detail: "Get alerted the moment a bot updates, a webhook fires, or a paid model reaches its budget cap.",
             accent: RN_COLORS.ok,
           },
         ]}

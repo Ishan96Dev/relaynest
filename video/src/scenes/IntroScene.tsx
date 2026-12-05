@@ -135,7 +135,7 @@ export const IntroScene: React.FC = () => {
             transform: `translateY(${interpolate(pillsIn, [0, 1], [22, 0])}px)`,
           }}
         >
-          {["Telegram Bots", "Bot Templates", "Visual Flows", "AI Assistants"].map((label, idx) => (
+          {["OpenAI & Gemini 4", "Command Auto-Fill", "Creative Studios", "INR/USD Spend Limits"].map((label, idx) => (
             <div
               key={label}
               style={{

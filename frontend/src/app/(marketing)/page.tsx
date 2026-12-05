@@ -5,6 +5,7 @@ import {
 import Image from "next/image";
 import { CountUp } from "@/components/motion/count-up";
 import { ProductVideoSection } from "@/components/marketing/product-video";
+import { WhatsNewSection } from "@/components/marketing/whats-new-section";
 import { Reveal } from "@/components/motion/reveal";
 import { ScrollFillText } from "@/components/motion/scroll-fill-text";
 import { SplitText } from "@/components/motion/split-text";
@@ -80,17 +81,19 @@ export default function LandingPage() {
             <div className="fade-up" style={{ "--d": "0ms" } as React.CSSProperties}>
               <Badge tone="primary" className="rounded-full px-3.5 py-1.5 text-xs"><Send className="size-3.5" aria-hidden />No-Code Telegram Bot Platform</Badge>
             </div>
-            <h1 className="mt-5 text-[clamp(2.2rem,4.2vw,3.4rem)] font-extrabold leading-[1.06] tracking-tight">
+            <h1 className="mt-5 text-[clamp(1.95rem,7.4vw,3.4rem)] font-extrabold leading-[1.08] tracking-tight sm:leading-[1.06]">
               <SplitText as="span" text="Build Telegram Bots." className="block lg:whitespace-nowrap" delay={100} />{" "}
               <SplitText as="span" text="Automate Everything." rainbow className="block lg:whitespace-nowrap" delay={400} />
             </h1>
-            <p className="fade-up mt-5 max-w-[520px] text-[17px] leading-relaxed text-foreground/80" style={{ "--d": "220ms" } as React.CSSProperties}>
-              Create, configure, and manage powerful Telegram bots from one simple platform. Connect your bots, automate conversations, and manage everything from a unified dashboard.
+            <p className="fade-up mt-4 max-w-[520px] text-[15.5px] leading-relaxed text-foreground/80 sm:mt-5 sm:text-[17px]" style={{ "--d": "220ms" } as React.CSSProperties}>
+              Create, configure, and manage powerful Telegram bots &amp; AI agents from one simple platform. Connect OpenAI GPT-6, Google Gemini 4, and NVIDIA models, automate conversations, and control spend in real time.
             </p>
-            <div className="fade-up mt-8 flex flex-wrap items-center gap-3" style={{ "--d": "340ms" } as React.CSSProperties}>
-              <ButtonLink href="/signup" size="lg" className="px-5">Start Building <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden /></ButtonLink>
-              <ButtonLink href="/#product-video" variant="subtle" size="lg" className="border-lavender/50 px-5">Watch Product Video</ButtonLink>
-              <ButtonLink href="/features" variant="outline" size="lg" className="border-border px-5 hover:border-lavender/60">Explore Features</ButtonLink>
+            <div className="fade-up mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center" style={{ "--d": "340ms" } as React.CSSProperties}>
+              <ButtonLink href="/signup" size="lg" className="w-full px-5 sm:w-auto">Start Building <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden /></ButtonLink>
+              <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3">
+                <ButtonLink href="/#product-video" variant="subtle" size="lg" className="border-lavender/50 px-3.5 text-xs sm:px-5 sm:text-sm">Watch Video</ButtonLink>
+                <ButtonLink href="/changelog" variant="outline" size="lg" className="border-border px-3.5 text-xs hover:border-lavender/60 sm:px-5 sm:text-sm">What&apos;s New</ButtonLink>
+              </div>
             </div>
             <ul className="fade-up mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-foreground/80" style={{ "--d": "440ms" } as React.CSSProperties}>
               {["No-code", "Fast setup", "Scalable"].map((t) => <li key={t} className="flex items-center gap-1.5"><Check className="size-4 text-ok" aria-hidden />{t}</li>)}
@@ -155,6 +158,9 @@ export default function LandingPage() {
       {/* PRODUCT VIDEO */}
       <ProductVideoSection />
 
+      {/* DYNAMIC WHAT'S NEW */}
+      <WhatsNewSection />
+
       {/* FEATURES */}
       <section id="features" className="mx-auto max-w-[1280px] scroll-mt-24 px-4 py-20 sm:px-6 lg:py-28">
         <SectionTitle badge="Features" pre="Everything You Need to" accent="Build & Automate" post="Telegram Bots" sub="A complete toolkit to create, automate and scale Telegram bots without writing code." />
@@ -215,9 +221,9 @@ export default function LandingPage() {
           <Reveal variant="left"><Badge tone="primary" className="rounded-full">New</Badge><h2 id="ai-soon" className="mt-3 text-3xl font-extrabold"><SplitText text="Next-Gen" /> <SplitText text="AI" rainbow delay={150} /> <SplitText text="for Your Bots" delay={300} /></h2>
             <p className="mt-2 text-sm text-foreground/75">Make your Telegram bots smarter with AI models, agents and your own knowledge.</p></Reveal>
           <ul className="grid-cols-1 grid gap-4 md:grid-cols-3">
-            {([[Bot, "AI Agents", "Telegram agents with a model, instructions, memory and your knowledge, live in a few steps."], [Cpu, "AI Model Integration", "Browse models from NVIDIA, Google, Meta, Mistral and more, and try them in the Playground."], [Database, "Knowledge for Agents", "Add FAQs and policies as knowledge so answers stay accurate and on-topic."]] as const).map(([Icon, t, d], i) => (
+            {([[Bot, "AI Agents & Command Auto-Fill", "Telegram agents with image-to-prompt auto-fill (/describe, /ocr, /thumbnail), closing 📊 Analysis, and your Knowledge Base."], [Cpu, "OpenAI, Gemini & NVIDIA Catalog", "Run GPT-6/5.6, Gemini 4/3.8 OCR, Nano Banana 2.1, and NVIDIA models with live API key checks and INR/USD spend limits."], [Database, "Knowledge Base (RAG)", "Ingest PDFs, Markdown, and web pages with scraping watchdog recovery so answers stay accurate and grounded."]] as const).map(([Icon, t, d], i) => (
               <Reveal as="li" key={t} delay={i * 110} variant="right">
-                <div className="card lift h-full p-4"><IconTile size="md"><Icon /></IconTile><h3 className="mt-3 font-bold">{t}</h3><p className="mt-1 text-xs leading-relaxed text-foreground/75">{d}</p></div>
+                <div className="card lift rn-touch-card h-full p-4"><IconTile size="md"><Icon /></IconTile><h3 className="mt-3 font-bold">{t}</h3><p className="mt-1 text-xs leading-relaxed text-foreground/75">{d}</p></div>
               </Reveal>
             ))}
           </ul>
@@ -240,12 +246,12 @@ export default function LandingPage() {
       </section>
 
       {/* CTA */}
-      <section className="mx-auto max-w-[1280px] px-4 pb-24 sm:px-6">
-        <Reveal variant="zoom" className="animated-gradient relative flex flex-wrap items-center justify-between gap-6 overflow-hidden rounded-3xl border border-lavender/50 bg-gradient-to-r from-[#3B1FB8] via-[#5B34F0] to-[#2B5BE8] p-8 shadow-[0_0_80px_-25px_rgb(var(--rn-primary))] sm:p-10">
+      <section className="mx-auto max-w-[1280px] px-4 pb-20 sm:px-6 sm:pb-24">
+        <Reveal variant="zoom" className="animated-gradient relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-3xl border border-lavender/50 bg-gradient-to-r from-[#3B1FB8] via-[#5B34F0] to-[#2B5BE8] p-6 shadow-[0_0_80px_-25px_rgb(var(--rn-primary))] sm:p-10 md:flex-row md:items-center">
           <div className="orb -right-10 -top-10 size-60 bg-white/30 float-slow" aria-hidden />
-          <div className="relative flex items-center gap-5"><span className="grid-cols-1 float grid size-16 place-items-center rounded-2xl bg-white/15" aria-hidden><Send className="size-8 text-white" /></span>
-            <div><h2 className="text-2xl font-extrabold text-white sm:text-3xl"><SplitText text="Your Telegram Automation Starts Here." /></h2><p className="mt-1 text-white/80">Build, automate and scale powerful Telegram bots, all in one platform.</p></div></div>
-          <a href="/signup" className="sheen relative inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 font-semibold text-[#3B1FB8] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl">Create Your First Bot <ArrowRight className="size-4" aria-hidden /></a>
+          <div className="relative flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5"><span className="grid-cols-1 float grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15 sm:size-16" aria-hidden><Send className="size-7 text-white sm:size-8" /></span>
+            <div><h2 className="text-xl font-extrabold text-white sm:text-3xl"><SplitText text="Your Telegram Automation Starts Here." /></h2><p className="mt-1 text-sm text-white/80 sm:text-base">Build, automate and scale powerful Telegram bots, all in one platform.</p></div></div>
+          <a href="/signup" className="sheen relative inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-6 font-semibold text-[#3B1FB8] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl md:w-auto">Create Your First Bot <ArrowRight className="size-4" aria-hidden /></a>
         </Reveal>
       </section>
     </>

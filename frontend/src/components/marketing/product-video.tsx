@@ -5,6 +5,11 @@ import * as React from "react";
 import { Reveal } from "@/components/motion/reveal";
 import { SplitText } from "@/components/motion/split-text";
 import { Badge } from "@/components/ui/badge";
+import {
+  enterSmartVideoFullscreen,
+  exitSmartVideoFullscreen,
+  getActiveFullscreenElement,
+} from "@/lib/video-fullscreen";
 import { cn } from "@/lib/utils";
 
 type Chapter = {
@@ -15,20 +20,20 @@ type Chapter = {
 };
 
 const VIDEO_URL = "/video/relaynest-product-demo.mp4";
-const DEFAULT_DURATION_SEC = 121.2;
+const DEFAULT_DURATION_SEC = 135.7;
 
 const CHAPTERS: Chapter[] = [
   { id: "intro", label: "Meet RelayNest", timeSec: 0, timeLabel: "0:00" },
-  { id: "dashboard", label: "Overview", timeSec: 9.7, timeLabel: "0:10" },
-  { id: "telegram", label: "My Bots & Sync", timeSec: 20.17, timeLabel: "0:20" },
-  { id: "manage-bot", label: "Manage Bot", timeSec: 32.1, timeLabel: "0:32" },
-  { id: "templates", label: "Templates", timeSec: 43.77, timeLabel: "0:44" },
-  { id: "workflow", label: "Automations", timeSec: 53.3, timeLabel: "0:53" },
-  { id: "ai-studio", label: "AI & Playground", timeSec: 65.43, timeLabel: "1:05" },
-  { id: "ai-agent", label: "Knowledge & Agents", timeSec: 75.83, timeLabel: "1:16" },
-  { id: "analytics", label: "Analytics & Plans", timeSec: 87.07, timeLabel: "1:27" },
-  { id: "integrations-api", label: "APIs & Swagger UI", timeSec: 98.9, timeLabel: "1:39" },
-  { id: "closer", label: "Start Free", timeSec: 111.63, timeLabel: "1:52" },
+  { id: "dashboard", label: "Overview & Push", timeSec: 11.2, timeLabel: "0:11" },
+  { id: "telegram", label: "My Bots & Sync", timeSec: 24.0, timeLabel: "0:24" },
+  { id: "manage-bot", label: "Commands Auto-Fill", timeSec: 35.0, timeLabel: "0:35" },
+  { id: "templates", label: "Studios & Templates", timeSec: 48.3, timeLabel: "0:48" },
+  { id: "workflow", label: "Automations", timeSec: 60.23, timeLabel: "1:00" },
+  { id: "ai-studio", label: "GPT-6, Gemini & OCR", timeSec: 72.47, timeLabel: "1:12" },
+  { id: "ai-agent", label: "RAG & Agentic AI", timeSec: 86.53, timeLabel: "1:27" },
+  { id: "analytics", label: "INR/USD Spend Limits", timeSec: 98.17, timeLabel: "1:38" },
+  { id: "integrations-api", label: "APIs & CI/CD Releases", timeSec: 111.1, timeLabel: "1:51" },
+  { id: "closer", label: "Start Free", timeSec: 123.3, timeLabel: "2:03" },
 ];
 
 function isSeekableAt(el: HTMLVideoElement, sec: number): boolean {
@@ -60,14 +65,41 @@ export function ProductVideoSection() {
   const [duration, setDuration] = React.useState(DEFAULT_DURATION_SEC);
   const [ccEnabled, setCcEnabled] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const [pseudoFullscreen, setPseudoFullscreen] = React.useState(false);
   const [hovered, setHovered] = React.useState(false);
   const [bufferingSeek, setBufferingSeek] = React.useState(false);
 
   React.useEffect(() => {
-    const onFsChange = () => setIsFullscreen(document.fullscreenElement === playerFrameRef.current);
+    const onFsChange = () => {
+      const active = getActiveFullscreenElement();
+      setIsFullscreen(active === playerFrameRef.current || active === videoRef.current);
+    };
+    const v = videoRef.current;
+    const onWebkitBegin = () => setIsFullscreen(true);
+    const onWebkitEnd = () => setIsFullscreen(false);
     document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+    v?.addEventListener("webkitbeginfullscreen", onWebkitBegin);
+    v?.addEventListener("webkitendfullscreen", onWebkitEnd);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+      v?.removeEventListener("webkitbeginfullscreen", onWebkitBegin);
+      v?.removeEventListener("webkitendfullscreen", onWebkitEnd);
+    };
   }, []);
+
+  React.useEffect(() => {
+    if (!pseudoFullscreen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") setPseudoFullscreen(false); };
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, [pseudoFullscreen]);
 
   React.useEffect(() => {
     return () => {
@@ -254,14 +286,23 @@ export function ProductVideoSection() {
     jumpTo(scrubTargetRef.current, playing);
   }
 
+  const effectiveFullscreen = isFullscreen || pseudoFullscreen;
+
   function toggleFullscreen() {
     const frame = playerFrameRef.current;
-    if (!frame) return;
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void frame.requestFullscreen?.();
+    const video = videoRef.current;
+    if (!frame && !video) return;
+    if (pseudoFullscreen) {
+      setPseudoFullscreen(false);
+      return;
     }
+    if (getActiveFullscreenElement() || isFullscreen) {
+      void exitSmartVideoFullscreen(video);
+      return;
+    }
+    void enterSmartVideoFullscreen(frame, video).then((mode) => {
+      if (mode === "pseudo") setPseudoFullscreen(true);
+    });
   }
 
   const keyActionsRef = React.useRef({
@@ -372,25 +413,26 @@ export function ProductVideoSection() {
           aria-label="RelayNest product tour video player. Use Space or K to play or pause, Left and Right arrows to seek, M to mute, C for captions, and F for full screen."
           className={cn(
             "card-glow overflow-hidden bg-[#08081A] p-2 sm:p-3 shadow-[0_0_95px_-28px_rgb(var(--rn-primary))] focus:outline-none",
-            isFullscreen && "flex h-screen flex-col justify-between p-4 sm:p-6",
+            effectiveFullscreen && "flex h-[100dvh] flex-col justify-between p-3 sm:p-6 safe-top safe-bottom",
+            pseudoFullscreen && "fixed inset-0 z-[2147483000] rounded-none border-0",
           )}
         >
-          {isFullscreen && (
+          {effectiveFullscreen && (
             <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-sm font-bold text-lavender">RelayNest Product Walkthrough · {activeChapter.label}</span>
+              <span className="truncate text-xs font-bold text-lavender sm:text-sm">RelayNest Product Walkthrough · {activeChapter.label}</span>
               <button
                 type="button"
                 onClick={toggleFullscreen}
                 aria-label="Close fullscreen video"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-danger/50 bg-danger/20 px-3 text-xs font-bold text-white transition hover:bg-danger"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-danger/50 bg-danger/20 px-3 text-xs font-bold text-white transition hover:bg-danger active:scale-95"
               >
                 <X className="size-4" aria-hidden />
-                <span>Close Full Screen</span>
+                <span>Close</span>
               </button>
             </div>
           )}
 
-          <div className={cn("relative aspect-video w-full overflow-hidden rounded-xl bg-[#08081A]", isFullscreen && "min-h-0 flex-1")}>
+          <div className={cn("relative aspect-video w-full overflow-hidden rounded-xl bg-[#08081A]", effectiveFullscreen && "min-h-0 flex-1 aspect-auto")}>
             <video
               ref={videoRef}
               src={videoSrc}
@@ -582,11 +624,11 @@ export function ProductVideoSection() {
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                aria-label={isFullscreen ? "Exit Fullscreen (F)" : "Enter Fullscreen (F)"}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border/80 bg-surface/70 px-2.5 text-xs font-semibold text-foreground/85 transition hover:border-lavender/60 hover:text-foreground"
+                aria-label={effectiveFullscreen ? "Exit Fullscreen (F)" : "Enter Fullscreen (F)"}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border/80 bg-surface/70 px-3 text-xs font-semibold text-foreground/85 transition hover:border-lavender/60 hover:text-foreground active:scale-95"
               >
-                {isFullscreen ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
-                <span className="hidden md:inline">{isFullscreen ? "Exit Full" : "Full Screen"}</span>
+                {effectiveFullscreen ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
+                <span className="hidden md:inline">{effectiveFullscreen ? "Exit Full" : "Full Screen"}</span>
               </button>
             </div>
 
@@ -603,7 +645,7 @@ export function ProductVideoSection() {
                   else if (e.key === "Home") { e.preventDefault(); buttons[0]?.focus(); }
                   else if (e.key === "End") { e.preventDefault(); buttons[buttons.length - 1]?.focus(); }
                 }}
-                className="flex flex-wrap gap-1.5"
+                className="rn-touch-scroll no-scrollbar flex w-full gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0"
               >
                 {CHAPTERS.map((ch, idx) => {
                   const isActive = ch.id === activeChapter.id;
@@ -613,7 +655,7 @@ export function ProductVideoSection() {
                       type="button"
                       onClick={() => jumpTo(ch.timeSec)}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition",
+                        "inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition active:scale-95 sm:py-1.5",
                         isActive
                           ? "border-lavender/60 bg-primary/20 text-foreground"
                           : "border-border/50 bg-surface/50 text-muted hover:border-border hover:text-foreground",

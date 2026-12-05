@@ -4,7 +4,7 @@ import { AnimatedSubtitles } from "../components/AnimatedSubtitles";
 import { BRAND_FONT, RN_COLORS, SceneBackdrop } from "../components/UiPrimitives";
 import { SCENE_BY_ID } from "../data/subtitles";
 
-const ROTATING_WORDS = ["Support", "Workflows", "AI Agents", "Analytics"];
+const ROTATING_WORDS = ["AI Agents", "Studios", "Workflows", "Analytics"];
 
 export const CloserScene: React.FC = () => {
   const frame = useCurrentFrame();

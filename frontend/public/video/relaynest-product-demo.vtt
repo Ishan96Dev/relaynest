@@ -1,213 +1,261 @@
 WEBVTT
 
 1
-00:00:00.509 --> 00:00:03.495
+00:00:00.500 --> 00:00:02.951
 Welcome to RelayNest your all-in-one workspace
 
 2
-00:00:03.495 --> 00:00:06.140
-to build automate and manage powerful
+00:00:02.951 --> 00:00:03.365
+to build
 
 3
-00:00:06.140 --> 00:00:08.398
-Telegram bots without writing a single
+00:00:03.680 --> 00:00:04.105
+automate
 
 4
-00:00:08.398 --> 00:00:09.162
-line of code
+00:00:04.481 --> 00:00:06.265
+and manage Telegram bots and AI
 
 5
-00:00:10.209 --> 00:00:12.200
-Start on your live Overview dashboard
+00:00:06.265 --> 00:00:07.697
+agents with Google sign-in
 
 6
-00:00:12.600 --> 00:00:15.452
-Track active bots incoming messages quick
+00:00:08.073 --> 00:00:10.670
+OpenAI Gemini and NVIDIA models
 
 7
-00:00:15.452 --> 00:00:17.891
-shortcuts and instant notifications from your
+00:00:11.700 --> 00:00:13.642
+Start on your live Overview dashboard
 
 8
-00:00:17.891 --> 00:00:19.626
-header bell in one clean view
+00:00:13.992 --> 00:00:16.650
+Track active bots incoming messages and
 
 9
-00:00:20.664 --> 00:00:22.800
-Inside My Bots connect your Telegram
+00:00:16.650 --> 00:00:18.057
+instant alerts through your header bell
 
 10
-00:00:22.800 --> 00:00:23.771
-bot in seconds
+00:00:18.398 --> 00:00:18.774
+email
 
 11
-00:00:24.183 --> 00:00:26.926
-RelayNest syncs your bot profile automatically
+00:00:19.089 --> 00:00:21.213
+and native Windows Android 16
 
 12
-00:00:27.205 --> 00:00:28.868
-stays in lockstep with Telegram
+00:00:21.589 --> 00:00:23.483
+and iOS browser notifications
 
 13
-00:00:29.232 --> 00:00:31.125
-and records created or deleted bot
+00:00:24.500 --> 00:00:26.575
+Inside My Bots connect your Telegram
 
 14
-00:00:31.125 --> 00:00:31.586
-history
+00:00:26.575 --> 00:00:27.376
+bot in seconds
 
 15
-00:00:32.597 --> 00:00:33.993
-Open any bot to edit its
+00:00:27.727 --> 00:00:30.166
+RelayNest syncs your bot profile automatically
 
 16
-00:00:33.993 --> 00:00:37.233
-name photo slash commands and welcome
+00:00:30.542 --> 00:00:32.193
+stays in lockstep with Telegram
 
 17
-00:00:37.233 --> 00:00:39.709
-or fallback replies every update syncs
+00:00:32.581 --> 00:00:34.486
+and records full bot lifecycle history
 
 18
-00:00:39.709 --> 00:00:41.699
-smoothly to Telegram with a live
+00:00:35.500 --> 00:00:37.272
+Customize every bot's profile
 
 19
-00:00:41.699 --> 00:00:43.252
-test console built right in
+00:00:37.575 --> 00:00:39.395
+slash commands and replies
 
 20
-00:00:44.264 --> 00:00:45.380
-Want to launch even faster
+00:00:39.746 --> 00:00:42.028
+Smart command auto-fill for slash describe
 
 21
-00:00:45.805 --> 00:00:47.917
-Pick ready-made templates for Customer Support
+00:00:42.295 --> 00:00:44.212
+slash O C R and slash
 
 22
-00:00:48.208 --> 00:00:52.043
-smart FAQs community welcomes notifications and
+00:00:44.212 --> 00:00:46.275
+thumbnail even reads uploaded photos to
 
 23
-00:00:52.043 --> 00:00:52.784
-lead capture
+00:00:46.275 --> 00:00:47.780
+draft prompts automatically
 
 24
-00:00:53.809 --> 00:00:56.151
-Design custom bot flows visually inside
+00:00:48.800 --> 00:00:50.608
+Launch faster with templates for Customer
 
 25
-00:00:56.151 --> 00:00:56.867
-Automations
+00:00:50.608 --> 00:00:51.069
+Support
 
 26
-00:00:57.268 --> 00:01:00.411
-Combine triggers smart choices scheduled updates
+00:00:51.458 --> 00:00:54.479
+FAQs market research and Creative Studios
 
 27
-00:01:00.605 --> 00:01:02.243
-and interactive reply buttons
+00:00:54.795 --> 00:00:56.385
+upload a reference photo to generate
 
 28
-00:01:02.547 --> 00:01:04.901
-then review every run in Executions
+00:00:56.385 --> 00:00:59.298
+YouTube thumbnails posters and slash remix
 
 29
-00:01:05.942 --> 00:01:08.187
-Give your bots human-like intelligence in
+00:00:59.298 --> 00:00:59.686
+edits
 
 30
-00:01:08.187 --> 00:01:09.207
-the AI Platform
+00:01:00.733 --> 00:01:03.099
+Design custom bot flows visually inside
 
 31
-00:01:09.619 --> 00:01:11.209
-Browse top models in the Model
+00:01:03.099 --> 00:01:03.851
+Automations
 
 32
-00:01:11.209 --> 00:01:13.794
-Catalog and test real conversations live
+00:01:04.202 --> 00:01:06.289
+Combine triggers smart branches
 
 33
-00:01:13.794 --> 00:01:15.311
-inside the Model Playground
+00:01:06.617 --> 00:01:09.263
+scheduled updates and interactive reply buttons
 
 34
-00:01:16.330 --> 00:01:19.097
-Upload your PDFs product guides and
+00:01:09.554 --> 00:01:11.933
+then inspect every run inside Executions
 
 35
-00:01:19.097 --> 00:01:21.464
-FAQs into the Knowledge Base then
+00:01:12.967 --> 00:01:15.188
+Explore active OpenAI G P T
 
 36
-00:01:21.464 --> 00:01:23.369
-launch an AI Agent that answers
+00:01:15.188 --> 00:01:16.717
+6 Gemini 4
 
 37
-00:01:23.369 --> 00:01:26.027
-customer questions accurately on Telegram around
+00:01:17.093 --> 00:01:18.938
+O C R and NVIDIA models
 
 38
-00:01:26.027 --> 00:01:26.524
-the clock
+00:01:18.938 --> 00:01:19.933
+in the Model Catalog
 
 39
-00:01:27.567 --> 00:01:30.164
-Track growth inside Analytics manage team
+00:01:20.283 --> 00:01:22.577
+Verify your own paid API keys
 
 40
-00:01:30.164 --> 00:01:32.882
-settings effortlessly and choose Free Pro
+00:01:22.577 --> 00:01:24.385
+live with instant status badges and
 
 41
-00:01:33.174 --> 00:01:34.836
-or Business plans in INR via
+00:01:24.385 --> 00:01:26.024
+test prompts in Model Playground
 
 42
-00:01:34.836 --> 00:01:37.458
-Card or UPI QR with USD
+00:01:27.033 --> 00:01:29.654
+Add PDFs guides or websites to
 
 43
-00:01:37.458 --> 00:01:38.368
-billing coming soon
+00:01:29.654 --> 00:01:31.499
+your Knowledge Base with resilient scraping
 
 44
-00:01:39.397 --> 00:01:42.103
-Connect Slack Discord and signed webhooks
+00:01:31.499 --> 00:01:33.938
+recovery then launch Agentic AI bots
 
 45
-00:01:42.103 --> 00:01:44.785
-in Integrations generate scoped A P
+00:01:33.938 --> 00:01:36.001
+that deliver grounded answers and structured
 
 46
-00:01:44.785 --> 00:01:47.164
-I keys test live calls inside
+00:01:36.001 --> 00:01:37.628
+closing analysis on Telegram
 
 47
-00:01:47.164 --> 00:01:49.482
-interactive Swagger U I and receive
+00:01:38.667 --> 00:01:40.694
+Track tokens and charges in INR
 
 48
-00:01:49.628 --> 00:01:51.096
-instant notification alerts
+00:01:40.694 --> 00:01:42.660
+and USD inside Analytics
 
 49
-00:01:52.130 --> 00:01:53.756
-Everything you need to run Telegram
+00:01:43.010 --> 00:01:44.612
+Set hard monthly spend limits for
 
 50
-00:01:53.756 --> 00:01:56.608
-support workflows and AI assistants in
+00:01:44.612 --> 00:01:47.149
+paid models so usage stops automatically
 
 51
-00:01:56.608 --> 00:01:57.251
-one place
+00:01:47.149 --> 00:01:48.423
+with email in-app
 
 52
-00:01:57.652 --> 00:01:59.315
-Create your first bot free on
+00:01:48.726 --> 00:01:50.559
+browser and Telegram alerts
 
 53
-00:01:59.315 --> 00:02:00.164
+00:01:51.600 --> 00:01:54.234
+Connect Slack Discord and signed webhooks
+
+54
+00:01:54.234 --> 00:01:54.986
+in Integrations
+
+55
+00:01:55.289 --> 00:01:57.037
+generate scoped A P I keys
+
+56
+00:01:57.304 --> 00:01:58.797
+test live calls in Swagger U
+
+57
+00:01:58.797 --> 00:02:00.666
+I and ship synced GitHub releases
+
+58
+00:02:00.666 --> 00:02:02.777
+automatically with detailed changelogs
+
+59
+00:02:03.800 --> 00:02:05.341
+Everything you need to run Telegram
+
+60
+00:02:05.341 --> 00:02:05.766
+support
+
+61
+00:02:06.082 --> 00:02:09.200
+workflows creative studios and AI assistants
+
+62
+00:02:09.200 --> 00:02:10.123
+across desktop
+
+63
+00:02:10.450 --> 00:02:12.040
+Android and iOS
+
+64
+00:02:12.391 --> 00:02:13.859
+Create your first bot free on
+
+65
+00:02:13.859 --> 00:02:14.660
 RelayNest today

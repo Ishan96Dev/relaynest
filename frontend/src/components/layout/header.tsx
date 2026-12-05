@@ -75,8 +75,8 @@ export function Header({ onMenu, user }: { onMenu: () => void; user: Pick<Sessio
   return (
     <>
       {signingOut && <AuthTransition mode="signout" name={user.name} />}
-      <header className="sticky top-0 z-30 flex h-[68px] items-center gap-3 border-b border-border/60 bg-background/85 px-4 backdrop-blur-md sm:gap-4 lg:px-8">
-      <button aria-label="Open menu" onClick={onMenu} className="grid-cols-1 grid size-10 place-items-center rounded-lg text-muted transition hover:bg-foreground/5 hover:text-foreground lg:hidden"><Menu className="size-5" /></button>
+      <header className="sticky top-0 z-30 flex min-h-[64px] items-center gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur-md sm:h-[68px] sm:gap-4 sm:px-4 lg:px-8 safe-top">
+      <button aria-label="Open menu" onClick={onMenu} className="grid size-10 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-foreground/5 hover:text-foreground active:scale-95 lg:hidden"><Menu className="size-5" /></button>
       <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-sm text-muted xl:flex">
         <Link href={homeHref} prefetch={false} aria-label="Home" className="transition hover:text-foreground"><Home className="size-[18px]" /></Link>
         {segments.map((s, i) => {

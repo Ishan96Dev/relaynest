@@ -4,13 +4,15 @@ import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { cn } from "@/lib/utils";
 
 /**
- * Brand marks live in /public/images/providers. Sources: the LobeHub icon set (jsDelivr, @lobehub/icons-static-svg)
- * for NVIDIA, Google, Meta, Mistral, Moonshot (Kimi), Z.ai, MiniMax and Reflection, and each company's own site icon for
- * Parallel and Humans&. Stealth is an anonymous provider with no mark. Logos are trademarks of their owners.
+ * Brand marks live in /public/images/providers. Sources: official OpenAI 2025 Blossom brand symbol (openai.com/brand),
+ * the LobeHub icon set (jsDelivr, @lobehub/icons-static-svg) for NVIDIA, Google, Meta, Mistral, Moonshot (Kimi),
+ * Z.ai, MiniMax and Reflection, and each company's own site icon for Parallel and Humans&. Stealth is an anonymous
+ * provider with no mark. Logos are trademarks of their owners.
  */
 const LOGOS: Record<string, string> = {
   nvidia: "/images/providers/nvidia.svg",
   google: "/images/providers/google.svg",
+  openai: "/images/providers/openai.svg",
   meta: "/images/providers/meta.svg",
   mistral: "/images/providers/mistral.svg",
   moonshot: "/images/providers/moonshot.svg",
@@ -34,11 +36,12 @@ const box = {
 
 /** Provider logo on a white tile (readable in both themes), or a monogram tile when no logo exists. */
 export function ProviderMark({ providerKey, name, size = "md", className }: { providerKey: string; name: string; size?: "sm" | "avatar" | "md" | "lg"; className?: string }) {
-  const src = LOGOS[providerKey];
+  const normalizedKey = providerKey.trim().toLowerCase();
+  const src = LOGOS[normalizedKey];
   if (!src) {
     return (
       <IconTile
-        tone={tones[providerKey] ?? "primary"}
+        tone={tones[normalizedKey] ?? "primary"}
         size={size === "avatar" ? "sm" : size}
         className={cn(
           "font-extrabold tracking-tight",

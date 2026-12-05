@@ -8,29 +8,31 @@ export const AiAgentScene: React.FC = () => {
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
       <ScreenShowcaseCard
-        eyebrow="Knowledge Base &amp; AI Agents"
-        title="Train AI Bots on Your Own Documents"
+        eyebrow="Knowledge Base, Agentic AI &amp; Studios"
+        title="Grounded AI Agents, Closing Analysis &amp; Thumbnails"
         primaryScreen="screens/knowledge-base.png"
-        secondaryScreen="screens/ai-agents.png"
-        switchFrame={175}
+        secondaryScreen="screens/bots-new-ai.png"
+        tertiaryScreen="screens/ai-agents.png"
+        switchFrame={125}
+        thirdSwitchFrame={210}
         accentShift={110}
         features={[
           {
-            badge: "Knowledge Base",
-            title: "Upload PDFs, Guides & FAQs",
-            detail: "Add help docs, pricing sheets, or webpage links — RelayNest reads them automatically.",
+            badge: "Resilient Knowledge Base",
+            title: "PDFs, Docs & Watchdog Scraping",
+            detail: "Index files or web URLs with stall-proof scraping watchdogs so agents stay grounded in your facts.",
             accent: RN_COLORS.cyan,
           },
           {
-            badge: "AI Agents",
-            title: "Verified Answers 24/7",
-            detail: "Link any collection so your Telegram AI agent always shares accurate company facts.",
+            badge: "Agentic AI Analysis",
+            title: "Market Research & 📊 Summary",
+            detail: "Every research, NSE/BSE/MSE market, and web search bot ends with a structured 📊 Analysis.",
             accent: RN_COLORS.lavender,
           },
           {
-            badge: "One-Click Publish",
-            title: "Instant Telegram Launch",
-            detail: "Go from uploaded guide to a helpful live Telegram assistant in minutes.",
+            badge: "Reference-Photo Studios",
+            title: "YouTube Thumbnails & /remix",
+            detail: "Upload a reference photo once and generate high-CTR thumbnails, logos, and banners on Telegram.",
             accent: RN_COLORS.ok,
           },
         ]}

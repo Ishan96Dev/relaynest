@@ -118,12 +118,12 @@ export function Sidebar({
       );
   };
   return (
-    <div className="flex h-full flex-col gap-3 border-r border-border/70 bg-sidebar p-4">
+    <div className="safe-top safe-bottom flex h-full flex-col gap-3 border-r border-border/70 bg-sidebar p-4">
       <div className={cn("flex items-center pb-2", collapsed ? "justify-center" : "justify-between")}>
         {collapsed ? <Logo href={homeHref} iconOnly /> : <Logo href={homeHref} />}
         {!collapsed && (onToggle || onClose) && (
           <Tooltip content={onClose ? "Close menu" : "Collapse sidebar"} side="bottom">
-            <button aria-label={onClose ? "Close menu" : "Collapse sidebar"} onClick={onClose ?? onToggle} className="grid-cols-1 grid size-8 place-items-center rounded-lg border border-border text-muted transition hover:border-lavender/60 hover:text-foreground">
+            <button aria-label={onClose ? "Close menu" : "Collapse sidebar"} onClick={onClose ?? onToggle} className="grid-cols-1 grid size-9 place-items-center rounded-lg border border-border text-muted transition hover:border-lavender/60 hover:text-foreground">
               <ChevronLeft className="size-4" />
             </button>
           </Tooltip>
@@ -135,7 +135,7 @@ export function Sidebar({
         </Tooltip>
       )}
 
-      <nav aria-label="Main" className="-mx-1 flex flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-1">
+      <nav aria-label="Main" className="rn-touch-scroll -mx-1 flex flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-1">
         <SectionLabel collapsed={collapsed} first>Main</SectionLabel>
         {mainNav.filter((i) => i.section === "Main").map(renderMain)}
         <SectionLabel collapsed={collapsed}>AI Platform</SectionLabel>

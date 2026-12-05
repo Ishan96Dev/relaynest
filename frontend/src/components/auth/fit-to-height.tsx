@@ -15,6 +15,11 @@ export function FitToHeight({ children, className }: { children: React.ReactNode
     const i = inner.current;
     if (!o || !i) return;
     const fit = () => {
+      // Never shrink with CSS zoom on mobile/tablet (iOS Safari keyboard & touch targets break with zoom < 1).
+      if (window.innerWidth < 1024) {
+        i.style.zoom = "1";
+        return;
+      }
       i.style.zoom = "1";
       const avail = o.clientHeight - 16;
       const need = i.offsetHeight;
@@ -26,7 +31,8 @@ export function FitToHeight({ children, className }: { children: React.ReactNode
     ro.observe(o);
     const mo = new MutationObserver(fit);
     mo.observe(i, { childList: true, subtree: true });
-    return () => { ro.disconnect(); mo.disconnect(); };
+    window.addEventListener("resize", fit, { passive: true });
+    return () => { ro.disconnect(); mo.disconnect(); window.removeEventListener("resize", fit); };
   }, []);
 
   return (

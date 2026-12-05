@@ -9,8 +9,8 @@ export { MarketingHeader } from "./marketing-header";
 
 export function MarketingFooter() {
   const cols = [
-    ["Product", [["Overview", "/"], ["Features", "/features"], ["Templates", "/templates"], ["Pricing", "/pricing"]]],
-    ["Resources", [["Documentation", "/docs"], ["Templates", "/templates"], ["API Overview", "/api-reference"], ["Guides", "/guides"]]],
+    ["Product", [["Overview", "/"], ["Features", "/features"], ["Templates", "/templates"], ["Changelog", "/changelog"], ["Pricing", "/pricing"]]],
+    ["Resources", [["Documentation", "/docs"], ["What's New", "/changelog"], ["API Overview", "/api-reference"], ["Guides", "/guides"]]],
     ["Company", [["About", "/about"], ["Contact", "/contact"], ["Feedback", "/feedback"]]],
     ["Legal", [["Privacy Policy", "/privacy"], ["Terms of Service", "/terms"], ["Website Policy", "/website-policy"], ["Disclaimer", "/disclaimer"], ["Responsible AI", "/responsible-ai"], ["GIGW & Accessibility", "/compliance"]]],
   ] as const;
@@ -67,7 +67,7 @@ export function MarketingFooter() {
       </div>
 
       {/* Bottom Legal & Support Bar */}
-      <div className="border-t border-border/60 bg-surface-2/40">
+      <div className="safe-bottom border-t border-border/60 bg-surface-2/40">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-4 py-5 text-xs text-foreground/75 sm:px-6">
           <nav aria-label="Legal and support navigation" className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             <span>&copy; {new Date().getFullYear()} RelayNest ({APP_VERSION_TAG}). All rights reserved.</span>

@@ -1,6 +1,6 @@
 {
   "name": "relaynest",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "No-code Telegram bot builder and workflow automation platform.",
   "license": "MIT",
@@ -29,6 +29,7 @@
     "lint": "eslint frontend/src backend/src backend/tests",
     "typecheck": "tsc --noEmit --incremental false -p frontend/tsconfig.json",
     "audit:compliance": "node scripts/security-a11y-audit.mjs",
+    "release:notes": "node scripts/generate-release-notes.mjs",
     "test": "tsx --tsconfig frontend/tsconfig.json --conditions react-server --test backend/tests/*.test.ts"
   },
   "dependencies": {

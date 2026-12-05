@@ -45,7 +45,7 @@ export function AuthShell({
   const a = art[variant];
   const mode = !hideSwitch && variant === "default" ? "login" : !hideSwitch && variant === "signup" ? "signup" : null;
   return (
-    <div style={{ "--art-r": a.ratio } as React.CSSProperties} className="grid h-dvh grid-cols-1 overflow-hidden lg:grid-cols-[min(55vw,calc(var(--art-r)*100dvh))_minmax(0,1fr)]">
+    <div style={{ "--art-r": a.ratio } as React.CSSProperties} className="grid min-h-dvh grid-cols-1 lg:h-dvh lg:overflow-hidden lg:grid-cols-[min(55vw,calc(var(--art-r)*100dvh))_minmax(0,1fr)]">
       <div className="relative hidden overflow-hidden bg-[#0B0A2A] lg:block" >
         <div className="art-breathe absolute inset-0"><div className={cn("absolute inset-0", a.crop)}>
           <Image src={a.src} alt={a.alt} fill priority sizes="55vw" className="object-cover object-center" /></div>
@@ -60,7 +60,7 @@ export function AuthShell({
         </div>
       </div>
 
-      <main id="main" className="auth-panel relative flex h-dvh flex-col overflow-hidden bg-gradient-to-br from-[#F1EDFF] via-white to-[#E3F7FF] text-zinc-900 no-scrollbar">
+      <main id="main" className="auth-panel safe-top safe-bottom relative flex min-h-dvh flex-col overflow-x-clip overflow-y-auto bg-gradient-to-br from-[#F1EDFF] via-white to-[#E3F7FF] text-zinc-900 no-scrollbar lg:h-dvh lg:overflow-hidden">
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
           <div className="absolute -right-24 -top-24 size-[460px] rounded-full bg-[#6C47FF]/30 blur-3xl float-slow" />
           <div className="absolute -bottom-32 -left-24 size-[480px] rounded-full bg-[#22D3EE]/30 blur-3xl float" />
@@ -68,19 +68,19 @@ export function AuthShell({
           <div className="absolute inset-0 opacity-[0.7] [background-image:radial-gradient(#6C47FF33_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,#000_30%,transparent_75%)]" />
         </div>
 
-        <header className="auth-head relative z-10 flex shrink-0 items-center justify-end px-6 pt-5 sm:px-10 [@media(max-height:640px)]:pt-3">
-          <Link href="/" className="group inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 transition hover:text-[#6C47FF]"><ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden /><span className="max-sm:sr-only">Back to home</span></Link>
+        <header className="auth-head relative z-10 flex shrink-0 items-center justify-end px-5 pt-4 sm:px-10 sm:pt-5 [@media(max-height:640px)]:pt-3">
+          <Link href="/" className="group inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-zinc-500 transition hover:text-[#6C47FF]"><ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden /><span>Back to home</span></Link>
         </header>
 
-        <FitToHeight className="relative z-10 mx-auto flex min-h-0 w-full max-w-[470px] flex-1 flex-col justify-center overflow-hidden px-6 py-2 sm:px-8">
+        <FitToHeight className="relative z-10 mx-auto flex min-h-0 w-full max-w-[470px] flex-1 flex-col justify-center px-4 py-4 sm:px-8 lg:overflow-hidden lg:py-2">
           <div className="fade-up">
-            <div className="auth-logo mb-5 flex justify-center [@media(max-height:700px)]:mb-3"><Logo href="/" size={52} className="text-zinc-900 [&>span]:text-[32px]" /></div>
+            <div className="auth-logo mb-5 flex justify-center [@media(max-height:700px)]:mb-3"><Logo href="/" size={48} className="text-zinc-900 [&>span]:text-[28px] sm:[&>span]:text-[32px]" /></div>
             {mode && <Switch mode={mode} />}
-            <div className="relative rounded-3xl border border-zinc-200/80 bg-white/90 p-7 shadow-[0_24px_60px_-28px_rgba(108,71,255,0.45)] backdrop-blur sm:p-8 [@media(max-height:700px)]:p-5">
+            <div className="relative rounded-3xl border border-zinc-200/80 bg-white/90 p-5 shadow-[0_24px_60px_-28px_rgba(108,71,255,0.45)] backdrop-blur sm:p-8 [@media(max-height:700px)]:p-5">
               <span aria-hidden className="absolute inset-x-8 -top-px h-[3px] rounded-full bg-gradient-to-r from-[#7C5CFF] via-[#3B82F6] to-[#22D3EE]" />
               {children}
             </div>
-            <ul className="auth-trust mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-zinc-500 [@media(max-height:700px)]:hidden">
+            <ul className="auth-trust mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-zinc-500 [@media(max-height:700px)]:hidden">
               <li className="flex items-center gap-1.5"><Lock className="size-3.5 text-[#6C47FF]" aria-hidden />Encrypted bot tokens</li>
               <li className="flex items-center gap-1.5"><ShieldCheck className="size-3.5 text-[#6C47FF]" aria-hidden />Row-level security</li>
               <li className="flex items-center gap-1.5"><Gift className="size-3.5 text-[#6C47FF]" aria-hidden />Free plan, no card</li>
@@ -88,7 +88,7 @@ export function AuthShell({
           </div>
         </FitToHeight>
 
-        <footer className="auth-foot relative z-10 flex shrink-0 items-center justify-center gap-3 pb-4 text-xs text-zinc-400">
+        <footer className="auth-foot relative z-10 flex shrink-0 items-center justify-center gap-3 pb-5 pt-2 text-xs text-zinc-400">
           <span>&copy; {new Date().getFullYear()} RelayNest</span><span aria-hidden>&middot;</span>
           <Link href="/privacy" className="hover:text-[#6C47FF]">Privacy</Link><span aria-hidden>&middot;</span>
           <Link href="/terms" className="hover:text-[#6C47FF]">Terms</Link>

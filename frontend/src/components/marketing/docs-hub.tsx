@@ -105,16 +105,16 @@ export function DocsHub() {
       </div>
 
       {/* Top Banner + Dynamic Version Switcher */}
-      <div className="relative overflow-hidden rounded-3xl border border-primary/35 bg-surface/85 p-6 shadow-[0_0_80px_-28px_rgb(var(--rn-primary))] sm:p-10">
-        <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
-          <div>
+      <div className="relative overflow-hidden rounded-3xl border border-primary/35 bg-surface/85 p-5 shadow-[0_0_80px_-28px_rgb(var(--rn-primary))] sm:p-10">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-8">
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <Badge tone="primary" className="rounded-full px-3 py-1">
                 <BookOpen className="size-3.5" aria-hidden /> Complete User Documentation
               </Badge>
               <label htmlFor="docs-version-select" className="sr-only">Select documentation version</label>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-lavender/40 bg-surface-2/90 px-3 py-1 text-xs">
-                <History className="size-3.5 text-lavender" aria-hidden />
+              <div className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-lavender/40 bg-surface-2/90 px-3 py-1.5 text-xs">
+                <History className="size-3.5 shrink-0 text-lavender" aria-hidden />
                 <select
                   id="docs-version-select"
                   value={selectedVer}
@@ -123,7 +123,7 @@ export function DocsHub() {
                     setActiveId("auth-account");
                   }}
                   aria-label="Documentation release version"
-                  className="bg-transparent font-bold text-foreground focus:outline-none"
+                  className="min-w-0 max-w-full truncate bg-transparent text-xs font-bold text-foreground focus:outline-none"
                 >
                   {DOC_RELEASES.map((rel) => (
                     <option key={rel.version} value={rel.version} className="bg-surface text-foreground">
@@ -150,20 +150,20 @@ export function DocsHub() {
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Button type="button" variant="subtle" size="md" onClick={(e) => openFullscreen(e, [PRODUCT_VIDEO_MEDIA], 0)}>
+              <Button type="button" variant="subtle" size="md" className="w-full sm:w-auto" onClick={(e) => openFullscreen(e, [PRODUCT_VIDEO_MEDIA], 0)}>
                 <PlayCircle className="size-4" aria-hidden /> Watch Product Video (Full Screen)
               </Button>
-              <ButtonLink href="/features" variant="outline" size="md">
-                Explore Features
+              <ButtonLink href="/changelog" variant="outline" size="md" className="flex-1 sm:flex-none">
+                What&apos;s New
               </ButtonLink>
-              <ButtonLink href="/signup" size="md">
+              <ButtonLink href="/signup" size="md" className="flex-1 sm:flex-none">
                 Start Free <ArrowRight className="size-4" aria-hidden />
               </ButtonLink>
             </div>
           </div>
 
           {/* Hero Live GIF Card with Fullscreen Button */}
-          <div className="group relative overflow-hidden rounded-2xl border border-primary/30 bg-surface-2 p-1.5">
+          <div className="group relative min-w-0 overflow-hidden rounded-2xl border border-primary/30 bg-surface-2 p-1.5">
             <FullscreenTriggerButton
               label="View hero walkthrough GIF and video in full screen"
               onClick={(e) => {
@@ -215,11 +215,35 @@ export function DocsHub() {
         </div>
       </div>
 
+      {/* Mobile / iOS Quick-Jump Strip (replaces tall sidebar on small screens) */}
+      <nav aria-label="Quick jump documentation guides" className="rn-touch-scroll -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-2 no-scrollbar lg:hidden">
+        {filtered.map((s) => {
+          const Icon = ICONS[s.iconKey];
+          const active = activeId === s.id;
+          return (
+            <a
+              key={s.id}
+              href={`#${s.id}`}
+              onClick={() => setActiveId(s.id)}
+              className={cn(
+                "inline-flex shrink-0 snap-start items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition",
+                active
+                  ? "border-lavender bg-primary/20 text-lavender shadow-[0_0_16px_-6px_rgb(var(--rn-primary))]"
+                  : "border-border/80 bg-surface-2/85 text-foreground/80",
+              )}
+            >
+              <Icon className="size-3.5 shrink-0" aria-hidden />
+              <span className="whitespace-nowrap">{s.title}</span>
+            </a>
+          );
+        })}
+      </nav>
+
       {/* Main Content Layout */}
-      <div className="mt-10 grid gap-8 lg:grid-cols-[290px_minmax(0,1fr)]">
+      <div className="mt-6 grid gap-8 lg:mt-10 lg:grid-cols-[290px_minmax(0,1fr)]">
         {/* Sticky Scroll-Synced Sidebar Table of Contents */}
-        <aside aria-label="Documentation table of contents" className="lg:sticky lg:top-24 lg:self-start">
-          <Card ref={tocContainerRef} className="max-h-[calc(100vh-7rem)] overflow-y-auto p-3.5">
+        <aside aria-label="Documentation table of contents" className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+          <Card ref={tocContainerRef} className="max-h-[calc(100dvh-7rem)] overflow-y-auto p-3.5">
             <div className="mb-2 flex items-center justify-between border-b border-border/60 px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-lavender">
               <span>Docs {activeRelease.label.split(" ")[0]}</span>
               <span className="text-muted">{filtered.length} guides</span>

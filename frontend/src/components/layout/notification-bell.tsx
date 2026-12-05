@@ -1,7 +1,7 @@
 "use client";
 /* The bell keeps its unread badge in sync and shows categorized notifications in a dropdown with read/dismiss controls. */
 import {
-  Bell, BookOpen, Bot, CheckCheck, CreditCard, KeyRound, Link2, LogIn, Megaphone, Plug, Settings, ShieldAlert,
+  Bell, BellRing, BookOpen, Bot, CheckCheck, CreditCard, KeyRound, Link2, LogIn, Megaphone, Plug, Settings, ShieldAlert,
   Sparkles, Trash2, UserRound, Users, Webhook, Workflow, X, Zap,
 } from "lucide-react";
 import Link from "next/link";
@@ -9,7 +9,17 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { INAPP_CATEGORY_LABELS, type InAppNotificationKey } from "@backend/lib/notifications";
 import { Tooltip } from "@/components/ui/tooltip";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
+import {
+  filterNewBrowserAlertIds,
+  getBrowserNotificationStatus,
+  isBrowserNotifyEnabled,
+  registerNotificationServiceWorker,
+  requestBrowserNotificationPermission,
+  showBrowserNotification,
+  type BrowserNotifyStatus,
+} from "@/lib/browser-notifications";
 import { cn } from "@/lib/utils";
 
 interface Item {
@@ -76,17 +86,21 @@ const icons: Record<string, typeof Bell> = {
   plan_expiring: CreditCard,
   subscription_cancelled: CreditCard,
   plan_limit: ShieldAlert,
+  paid_spend_limit_reached: ShieldAlert,
+  paid_spend_alert: CreditCard,
   system_announcement: Megaphone,
 };
 
 const tone = (k: string, category?: InAppNotificationKey) =>
-  k.includes("failed") || k === "plan_limit" || k === "plan_expiring" || k === "bot_deleted_telegram" || category === "executionFailures"
+  k.includes("failed") || k === "plan_limit" || k === "paid_spend_limit_reached" || k === "plan_expiring" || k === "bot_deleted_telegram" || category === "executionFailures"
     ? "bg-danger/20 text-bad"
-    : k.startsWith("payment") || k.startsWith("plan") || category === "billing"
-      ? "bg-success/20 text-ok"
-      : category === "security"
-        ? "bg-warning/20 text-warn"
-        : "bg-primary/25 text-lavender";
+    : k === "paid_spend_alert"
+      ? "bg-warning/20 text-warn"
+      : k.startsWith("payment") || k.startsWith("plan") || category === "billing"
+        ? "bg-success/20 text-ok"
+        : category === "security"
+          ? "bg-warning/20 text-warn"
+          : "bg-primary/25 text-lavender";
 
 function ago(iso: string) {
   const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -102,7 +116,23 @@ export function NotificationBell({ demo }: { demo: boolean }) {
   const [filter, setFilter] = React.useState<"all" | "unread">("all");
   const [items, setItems] = React.useState<Item[] | null>(null);
   const [unread, setUnread] = React.useState(0);
+  const [browserStatus, setBrowserStatus] = React.useState<BrowserNotifyStatus>("default");
+  const [browserActive, setBrowserActive] = React.useState(false);
+  const seededRef = React.useRef(false);
   const ref = React.useRef<HTMLDivElement>(null);
+
+  const syncBrowserState = React.useCallback(() => {
+    setBrowserStatus(getBrowserNotificationStatus());
+    setBrowserActive(isBrowserNotifyEnabled());
+  }, []);
+
+  React.useEffect(() => {
+    syncBrowserState();
+    // Pre-register /sw.js immediately so Android 13-16+ browsers have an active SW before the user taps Enable.
+    void registerNotificationServiceWorker();
+    window.addEventListener("rn:browser-notify-changed", syncBrowserState);
+    return () => window.removeEventListener("rn:browser-notify-changed", syncBrowserState);
+  }, [syncBrowserState]);
 
   const load = React.useCallback(async () => {
     if (demo) return;
@@ -110,14 +140,73 @@ export function NotificationBell({ demo }: { demo: boolean }) {
     if (r.ok) {
       setItems(r.data.items);
       setUnread(r.data.unread);
+      const unreadItems = r.data.items.filter((i) => !i.read_at);
+      const freshIds = filterNewBrowserAlertIds(
+        unreadItems.map((i) => i.id),
+        !seededRef.current,
+      );
+      seededRef.current = true;
+      if (freshIds.length > 0 && isBrowserNotifyEnabled()) {
+        const freshSet = new Set(freshIds);
+        const toPush = unreadItems.filter((i) => freshSet.has(i.id)).slice(0, 3);
+        for (const item of toPush) {
+          const isCritical =
+            item.kind === "paid_spend_limit_reached" ||
+            item.kind === "execution_failed" ||
+            item.kind === "bot_deleted_telegram" ||
+            item.kind === "plan_limit";
+          void showBrowserNotification({
+            id: item.id,
+            title: item.title,
+            body: item.body,
+            url: item.action_url ?? "/dashboard",
+            tag: `rn-${item.kind}-${item.id}`,
+            critical: isCritical,
+          });
+        }
+      }
     }
   }, [demo]);
 
   React.useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 60_000);
-    return () => clearInterval(t);
+    const t = setInterval(() => void load(), 25_000);
+    const onWake = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        void load();
+      }
+    };
+    window.addEventListener("focus", onWake);
+    window.addEventListener("pageshow", onWake);
+    window.addEventListener("online", onWake);
+    document.addEventListener("visibilitychange", onWake);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", onWake);
+      window.removeEventListener("pageshow", onWake);
+      window.removeEventListener("online", onWake);
+      document.removeEventListener("visibilitychange", onWake);
+    };
   }, [load]);
+
+  async function enableBrowserFromBell() {
+    const res = await requestBrowserNotificationPermission();
+    syncBrowserState();
+    if (res.ok) {
+      toast.success(res.message);
+      void showBrowserNotification({
+        title: "RelayNest Browser Alerts Active",
+        body: "You will now receive real-time alerts on Windows, Android 13–16+, and iOS for bots, AI spend limits, and automations.",
+        url: "/settings/notifications",
+        tag: "rn-browser-enabled",
+      });
+      if (!demo) {
+        void api("/api/v1/settings/notifications", { method: "PATCH", body: { browserPush: true } });
+      }
+    } else {
+      toast.info(res.message);
+    }
+  }
   React.useEffect(() => { if (open) void load(); }, [open, load]);
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
@@ -184,7 +273,7 @@ export function NotificationBell({ demo }: { demo: boolean }) {
         </button>
       </Tooltip>
       {open && (
-        <div role="dialog" aria-label="Notifications" className="card pop-in absolute right-0 z-40 mt-2 w-[min(92vw,400px)] overflow-hidden bg-[#0F0E26]/95 p-0 shadow-2xl backdrop-blur-xl">
+        <div role="dialog" aria-label="Notifications" className="card pop-in fixed inset-x-3 top-[74px] z-40 overflow-hidden bg-[#0F0E26]/95 p-0 shadow-2xl backdrop-blur-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[400px]">
           <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
             <p className="font-bold">
               Notifications
@@ -199,6 +288,33 @@ export function NotificationBell({ demo }: { demo: boolean }) {
               <CheckCheck className="size-3.5" aria-hidden />Mark all read
             </button>
           </div>
+          {browserStatus !== "unsupported" && (
+            <div className="flex items-center justify-between gap-2 border-b border-border/50 bg-primary/10 px-4 py-2 text-xs">
+              <span className="flex min-w-0 items-center gap-1.5 text-foreground/85">
+                <BellRing className={cn("size-3.5 shrink-0", browserActive ? "text-ok" : "text-lavender")} aria-hidden />
+                <span className="truncate">
+                  {browserActive
+                    ? "Windows, Android & iOS alerts active"
+                    : browserStatus === "android-webview"
+                      ? "Open in Android Chrome/Firefox for alerts"
+                      : browserStatus === "ios-install-required"
+                        ? "iOS: Add to Home Screen for alerts"
+                        : browserStatus === "denied"
+                          ? "Browser alerts blocked in settings"
+                          : "Get Windows, Android 16+ & iOS push alerts"}
+                </span>
+              </span>
+              {!browserActive && browserStatus !== "denied" && (
+                <button
+                  type="button"
+                  onClick={() => void enableBrowserFromBell()}
+                  className="shrink-0 rounded-md bg-primary/25 px-2 py-1 text-[11px] font-bold text-lavender transition hover:bg-primary/35 active:scale-95"
+                >
+                  {browserStatus === "ios-install-required" ? "How?" : "Enable"}
+                </button>
+              )}
+            </div>
+          )}
           {!demo && (
             <div className="flex items-center justify-between border-b border-border/50 px-4 py-2">
               <div className="flex items-center gap-1.5" role="tablist" aria-label="Filter notifications">
