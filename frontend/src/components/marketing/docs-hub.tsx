@@ -1,13 +1,14 @@
 "use client";
 
 import {
-  AlertOctagon, AlertTriangle, ArrowRight, BarChart3, Bell, BookOpen, Bot, CheckCircle2,
-  Code2, Cpu, CreditCard, Film, History, Home, Info, KeyRound, LayoutGrid, Lock, Pencil, PlayCircle,
+  AlertOctagon, AlertTriangle, ArrowRight, BarChart3, Bell, BookOpen, Bot, Check, CheckCircle2,
+  ChevronDown, Code2, Cpu, CreditCard, Film, History, Home, Info, KeyRound, LayoutGrid, Lock, Pencil, PlayCircle,
   Puzzle, Search, ShieldCheck, SlidersHorizontal, Sparkles, User, Workflow, type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import {
   FullscreenMediaModal, FullscreenTriggerButton, PRODUCT_VIDEO_MEDIA, type FullscreenMediaItem,
 } from "@/components/ui/media-fullscreen-modal";
 import { centerElementInContainer, useScrollSpy } from "@/components/ui/use-scroll-spy";
-import { DOC_RELEASES, GROUPS, type CalloutTone, type PageGuide } from "@/data/docs-versions";
+import { DOC_RELEASES, GROUPS, type CalloutTone, type DocsReleaseVersion, type PageGuide } from "@/data/docs-versions";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<PageGuide["iconKey"], LucideIcon> = {
@@ -44,6 +45,199 @@ const CALLOUT_META: Record<CalloutTone, { icon: LucideIcon; badgeTone: "info" | 
   danger: { icon: AlertOctagon, badgeTone: "danger" },
   success: { icon: CheckCircle2, badgeTone: "success" },
 };
+
+function DocsVersionDropdown({
+  releases,
+  value,
+  onChange,
+}: {
+  releases: DocsReleaseVersion[];
+  value: string;
+  onChange: (version: string) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [activeIdx, setActiveIdx] = React.useState(0);
+  const [pos, setPos] = React.useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 320 });
+  const btnRef = React.useRef<HTMLButtonElement>(null);
+  const listRef = React.useRef<HTMLUListElement>(null);
+  const listId = React.useId();
+
+  const current = releases.find((r) => r.version === value) ?? releases[0]!;
+
+  const place = React.useCallback(() => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const width = Math.min(340, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12));
+    setPos({ top: r.bottom + 8, left, width });
+  }, []);
+
+  const openMenu = () => {
+    place();
+    setActiveIdx(Math.max(0, releases.findIndex((r) => r.version === value)));
+    setOpen(true);
+  };
+
+  const selectRelease = (rel: DocsReleaseVersion) => {
+    onChange(rel.version);
+    setOpen(false);
+    btnRef.current?.focus();
+  };
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onScroll = (e: Event) => {
+      if (!listRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onDown = (e: MouseEvent) => {
+      if (!listRef.current?.contains(e.target as Node) && !btnRef.current?.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", place);
+    document.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("mousedown", onDown);
+    };
+  }, [open, place]);
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Escape") {
+      if (open) {
+        e.preventDefault();
+        setOpen(false);
+      }
+      return;
+    }
+    if (e.key === "Tab") {
+      setOpen(false);
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) openMenu();
+      else setActiveIdx((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + releases.length) % releases.length);
+      return;
+    }
+    if (e.key === "Home" && open) {
+      e.preventDefault();
+      setActiveIdx(0);
+      return;
+    }
+    if (e.key === "End" && open) {
+      e.preventDefault();
+      setActiveIdx(releases.length - 1);
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (!open) openMenu();
+      else {
+        const picked = releases[activeIdx];
+        if (picked) selectRelease(picked);
+      }
+    }
+  }
+
+  return (
+    <div className="relative max-w-full">
+      <button
+        ref={btnRef}
+        id="docs-version-select"
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-label="Documentation release version"
+        onClick={() => (open ? setOpen(false) : openMenu())}
+        onKeyDown={onKeyDown}
+        className={cn(
+          "inline-flex max-w-full items-center gap-2 rounded-full border border-lavender/40 bg-surface-2/90 px-3.5 py-1.5 text-xs font-bold text-foreground shadow-sm transition hover:border-lavender/75 hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          open && "border-lavender bg-primary/15 ring-2 ring-primary/30",
+        )}
+      >
+        <History className="size-3.5 shrink-0 text-lavender" aria-hidden />
+        <span className="truncate">
+          {current.label} &middot; {current.releasedAt}
+        </span>
+        <ChevronDown
+          className={cn("size-3.5 shrink-0 text-lavender transition-transform duration-200", open && "rotate-180")}
+          aria-hidden
+        />
+      </button>
+
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            aria-label="Documentation release versions"
+            style={{ position: "fixed", top: pos.top, left: pos.left, width: pos.width }}
+            className="pop-in z-[130] overflow-hidden rounded-2xl border border-lavender/45 bg-surface/95 p-1.5 shadow-[0_22px_55px_-14px_rgb(var(--rn-shadow)/0.95),0_0_28px_-10px_rgb(var(--rn-primary)/0.75)] backdrop-blur-xl"
+          >
+            <li
+              role="presentation"
+              className="px-3 pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-[0.08em] text-muted"
+            >
+              Documentation Releases
+            </li>
+            {releases.map((rel, idx) => {
+              const selected = rel.version === value;
+              const focused = idx === activeIdx;
+              return (
+                <li
+                  key={rel.version}
+                  role="option"
+                  aria-selected={selected}
+                  onMouseEnter={() => setActiveIdx(idx)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => selectRelease(rel)}
+                  className={cn(
+                    "flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                    focused && "bg-primary/15",
+                    selected && "bg-primary/20",
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={cn("font-mono text-xs font-extrabold", selected ? "text-lavender" : "text-foreground")}>
+                        v{rel.version}
+                      </span>
+                      {rel.isCurrent ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold leading-none text-emerald-300">
+                          <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
+                          Current
+                        </span>
+                      ) : (
+                        <span className="rounded-full border border-border/80 bg-surface-2 px-2 py-0.5 text-[10px] font-semibold leading-none text-muted">
+                          Archived
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 truncate text-[11px] text-muted">
+                      {rel.releasedAt} &middot; {rel.guides.length} guides
+                    </p>
+                  </div>
+                  {selected && (
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/25 text-lavender">
+                      <Check className="size-3.5" aria-hidden />
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>,
+          document.body,
+        )}
+    </div>
+  );
+}
 
 export function DocsHub() {
   const [selectedVer, setSelectedVer] = React.useState(DOC_RELEASES[0]!.version);
@@ -112,26 +306,14 @@ export function DocsHub() {
               <Badge tone="primary" className="rounded-full px-3 py-1">
                 <BookOpen className="size-3.5" aria-hidden /> Complete User Documentation
               </Badge>
-              <label htmlFor="docs-version-select" className="sr-only">Select documentation version</label>
-              <div className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-lavender/40 bg-surface-2/90 px-3 py-1.5 text-xs">
-                <History className="size-3.5 shrink-0 text-lavender" aria-hidden />
-                <select
-                  id="docs-version-select"
-                  value={selectedVer}
-                  onChange={(e) => {
-                    setSelectedVer(e.target.value);
-                    setActiveId("auth-account");
-                  }}
-                  aria-label="Documentation release version"
-                  className="min-w-0 max-w-full truncate bg-transparent text-xs font-bold text-foreground focus:outline-none"
-                >
-                  {DOC_RELEASES.map((rel) => (
-                    <option key={rel.version} value={rel.version} className="bg-surface text-foreground">
-                      {rel.label} · {rel.releasedAt}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <DocsVersionDropdown
+                releases={DOC_RELEASES}
+                value={selectedVer}
+                onChange={(ver) => {
+                  setSelectedVer(ver);
+                  setActiveId("auth-account");
+                }}
+              />
             </div>
 
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-5xl">
@@ -153,8 +335,8 @@ export function DocsHub() {
               <Button type="button" variant="subtle" size="md" className="w-full sm:w-auto" onClick={(e) => openFullscreen(e, [PRODUCT_VIDEO_MEDIA], 0)}>
                 <PlayCircle className="size-4" aria-hidden /> Watch Product Video (Full Screen)
               </Button>
-              <ButtonLink href="/changelog" variant="outline" size="md" className="flex-1 sm:flex-none">
-                What&apos;s New
+              <ButtonLink href="/features" variant="outline" size="md" className="flex-1 sm:flex-none">
+                Explore Features
               </ButtonLink>
               <ButtonLink href="/signup" size="md" className="flex-1 sm:flex-none">
                 Start Free <ArrowRight className="size-4" aria-hidden />

@@ -15,6 +15,7 @@ const PRODUCT_SECTIONS = [
   ["Visual Workflows", "/features#workflows"],
   ["AI & Knowledge Base", "/features#ai"],
   ["Live Analytics", "/features#analytics"],
+  ["Changelog", "/changelog"],
 ] as const;
 
 const RESOURCE_LINKS = [
@@ -30,7 +31,6 @@ const DIRECT_LINKS = [
   ["Features", "/features"],
   ["Templates", "/templates"],
   ["Documentation", "/docs"],
-  ["Changelog", "/changelog"],
   ["Pricing", "/pricing"],
 ] as const;
 
@@ -115,7 +115,10 @@ export function MarketingHeader() {
                 }
               }}
               onClick={() => setOpenDrop((cur) => (cur === "product" ? null : "product"))}
-              className={cn("flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 transition hover:bg-primary/10 hover:text-foreground xl:px-3", openDrop === "product" && "bg-primary/10 text-lavender")}
+              className={cn(
+                "flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 transition hover:bg-primary/10 hover:text-foreground xl:px-3",
+                (openDrop === "product" || pathname === "/changelog") && "bg-primary/10 text-lavender",
+              )}
             >
               Product
               <ChevronDown className={cn("size-3.5 transition-transform duration-200", openDrop === "product" && "rotate-180")} aria-hidden />
@@ -126,22 +129,44 @@ export function MarketingHeader() {
                 data-drop="product"
                 aria-label="Product sections"
                 onKeyDown={(e) => onMenuKeyDown(e, "product")}
-                className="card pop-in absolute left-0 mt-2 w-56 p-1.5 text-sm shadow-xl"
+                className="card pop-in absolute left-0 mt-2 w-60 p-1.5 text-sm shadow-xl"
               >
-                {PRODUCT_SECTIONS.map(([label, href]) => (
-                  <li key={href} role="none">
-                    <Link role="menuitem" href={href} onClick={() => setOpenDrop(null)} className="block rounded-lg px-3 py-2 transition hover:bg-primary/10 hover:text-lavender focus:bg-primary/15 focus:text-lavender">
-                      {label}
-                    </Link>
-                  </li>
-                ))}
+                {PRODUCT_SECTIONS.map(([label, href]) => {
+                  const isChangelog = href === "/changelog";
+                  const active = pathname === href;
+                  return (
+                    <li
+                      key={href}
+                      role="none"
+                      className={cn(isChangelog && "mt-1 border-t border-border/60 pt-1")}
+                    >
+                      <Link
+                        role="menuitem"
+                        href={href}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setOpenDrop(null)}
+                        className={cn(
+                          "flex items-center justify-between gap-2 rounded-lg px-3 py-2 transition hover:bg-primary/10 hover:text-lavender focus:bg-primary/15 focus:text-lavender",
+                          active && "bg-primary/15 font-semibold text-lavender",
+                        )}
+                      >
+                        <span>{label}</span>
+                        {isChangelog && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-primary/45 bg-primary/20 px-2 py-0.5 text-[10px] font-bold leading-none text-lavender">
+                            <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
+                            New
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
 
           {DIRECT_LINKS.map(([label, href]) => {
             const active = pathname === href;
-            const isChangelog = href === "/changelog";
             return (
               <Link
                 key={href}
@@ -150,11 +175,6 @@ export function MarketingHeader() {
                 className={cn("group relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 transition hover:text-foreground xl:px-3", active && "text-lavender")}
               >
                 <span>{label}</span>
-                {isChangelog && (
-                  <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-lavender">
-                    New
-                  </span>
-                )}
                 <span className={cn("absolute inset-x-3 bottom-1 h-px origin-left bg-gradient-to-r from-lavender to-accent transition-transform duration-300", active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100")} aria-hidden />
               </Link>
             );
@@ -213,7 +233,7 @@ export function MarketingHeader() {
         <nav aria-label="Mobile navigation" className="safe-bottom rn-touch-scroll min-h-0 max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-border/60 bg-background/95 backdrop-blur-md">
           <div className="grid gap-3 p-4 sm:grid-cols-2">
             <ul className="space-y-1">
-              {DIRECT_LINKS.map(([label, href]) => (
+              {[...DIRECT_LINKS, ["Changelog", "/changelog"] as const].map(([label, href]) => (
                 <li key={href}>
                   <Link
                     href={href}
@@ -225,7 +245,8 @@ export function MarketingHeader() {
                   >
                     <span>{label}</span>
                     {href === "/changelog" && (
-                      <span className="rounded-full border border-primary/40 bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-lavender">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-primary/45 bg-primary/20 px-2 py-0.5 text-[10px] font-bold text-lavender">
+                        <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
                         New
                       </span>
                     )}

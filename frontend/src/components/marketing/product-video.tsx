@@ -20,7 +20,7 @@ type Chapter = {
 };
 
 const VIDEO_URL = "/video/relaynest-product-demo.mp4";
-const DEFAULT_DURATION_SEC = 135.7;
+const DEFAULT_DURATION_SEC = 135.5;
 
 const CHAPTERS: Chapter[] = [
   { id: "intro", label: "Meet RelayNest", timeSec: 0, timeLabel: "0:00" },
@@ -32,8 +32,8 @@ const CHAPTERS: Chapter[] = [
   { id: "ai-studio", label: "GPT-6, Gemini & OCR", timeSec: 72.47, timeLabel: "1:12" },
   { id: "ai-agent", label: "RAG & Agentic AI", timeSec: 86.53, timeLabel: "1:27" },
   { id: "analytics", label: "INR/USD Spend Limits", timeSec: 98.17, timeLabel: "1:38" },
-  { id: "integrations-api", label: "APIs & CI/CD Releases", timeSec: 111.1, timeLabel: "1:51" },
-  { id: "closer", label: "Start Free", timeSec: 123.3, timeLabel: "2:03" },
+  { id: "integrations-api", label: "APIs & Swagger UI", timeSec: 111.1, timeLabel: "1:51" },
+  { id: "closer", label: "Start Free", timeSec: 123.1, timeLabel: "2:03" },
 ];
 
 function isSeekableAt(el: HTMLVideoElement, sec: number): boolean {

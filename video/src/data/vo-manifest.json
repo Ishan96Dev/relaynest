@@ -1327,10 +1327,10 @@
   },
   {
     "id": "integrationsApi",
-    "title": "APIs, Swagger UI & CI/CD Releases",
-    "text": "Connect Slack, Discord, and signed webhooks in Integrations, generate scoped A P I keys, test live calls in Swagger U I, and ship synced GitHub releases automatically with detailed changelogs.",
+    "title": "Integrations, API Keys & Swagger UI",
+    "text": "Connect Slack, Discord, and signed webhooks in Integrations, generate scoped A P I keys, and test live workspace endpoints inside interactive Swagger U I with instant notification alerts.",
     "audioFile": "audio/vo-integrationsApi.mp3",
-    "durationMs": 11640,
+    "durationMs": 11448,
     "words": [
       {
         "text": "Connect",
@@ -1349,28 +1349,28 @@
       },
       {
         "text": "and",
-        "startMs": 1908,
-        "endMs": 2030
+        "startMs": 1920,
+        "endMs": 2042
       },
       {
         "text": "signed",
-        "startMs": 2030,
-        "endMs": 2333
+        "startMs": 2042,
+        "endMs": 2357
       },
       {
         "text": "webhooks",
-        "startMs": 2333,
-        "endMs": 2734
+        "startMs": 2357,
+        "endMs": 2758
       },
       {
         "text": "in",
-        "startMs": 2734,
-        "endMs": 2831
+        "startMs": 2758,
+        "endMs": 2855
       },
       {
         "text": "Integrations",
-        "startMs": 2831,
-        "endMs": 3486
+        "startMs": 2855,
+        "endMs": 3510
       },
       {
         "text": "generate",
@@ -1380,107 +1380,97 @@
       {
         "text": "scoped",
         "startMs": 4190,
-        "endMs": 4566
+        "endMs": 4590
       },
       {
         "text": "A",
-        "startMs": 4566,
-        "endMs": 4712
+        "startMs": 4590,
+        "endMs": 4724
       },
       {
         "text": "P",
-        "startMs": 4712,
-        "endMs": 4991
+        "startMs": 4724,
+        "endMs": 5003
       },
       {
         "text": "I",
-        "startMs": 4991,
-        "endMs": 5112
+        "startMs": 5003,
+        "endMs": 5124
       },
       {
         "text": "keys",
-        "startMs": 5112,
-        "endMs": 5537
-      },
-      {
-        "text": "test",
-        "startMs": 5804,
-        "endMs": 6083
-      },
-      {
-        "text": "live",
-        "startMs": 6083,
-        "endMs": 6289
-      },
-      {
-        "text": "calls",
-        "startMs": 6289,
-        "endMs": 6593
-      },
-      {
-        "text": "in",
-        "startMs": 6593,
-        "endMs": 6690
-      },
-      {
-        "text": "Swagger",
-        "startMs": 6690,
-        "endMs": 7127
-      },
-      {
-        "text": "U",
-        "startMs": 7127,
-        "endMs": 7297
-      },
-      {
-        "text": "I",
-        "startMs": 7297,
-        "endMs": 7491
+        "startMs": 5124,
+        "endMs": 5549
       },
       {
         "text": "and",
-        "startMs": 7734,
-        "endMs": 7855
+        "startMs": 5780,
+        "endMs": 5913
       },
       {
-        "text": "ship",
-        "startMs": 7855,
-        "endMs": 8085
+        "text": "test",
+        "startMs": 5913,
+        "endMs": 6204
       },
       {
-        "text": "synced",
-        "startMs": 8085,
-        "endMs": 8377
+        "text": "live",
+        "startMs": 6204,
+        "endMs": 6520
       },
       {
-        "text": "GitHub",
-        "startMs": 8377,
-        "endMs": 8680
+        "text": "workspace",
+        "startMs": 6520,
+        "endMs": 7163
       },
       {
-        "text": "releases",
-        "startMs": 8680,
-        "endMs": 9166
+        "text": "endpoints",
+        "startMs": 7163,
+        "endMs": 7624
       },
       {
-        "text": "automatically",
-        "startMs": 9166,
-        "endMs": 9857
+        "text": "inside",
+        "startMs": 7624,
+        "endMs": 8134
+      },
+      {
+        "text": "interactive",
+        "startMs": 8134,
+        "endMs": 8607
+      },
+      {
+        "text": "Swagger",
+        "startMs": 8607,
+        "endMs": 9056
+      },
+      {
+        "text": "U",
+        "startMs": 9056,
+        "endMs": 9250
+      },
+      {
+        "text": "I",
+        "startMs": 9250,
+        "endMs": 9372
       },
       {
         "text": "with",
-        "startMs": 9857,
-        "endMs": 10039
+        "startMs": 9372,
+        "endMs": 9542
       },
       {
-        "text": "detailed",
-        "startMs": 10039,
-        "endMs": 10476
+        "text": "instant",
+        "startMs": 9542,
+        "endMs": 9918
       },
       {
-        "text": "changelogs",
-        "startMs": 10476,
-        "endMs": 11277
+        "text": "notification",
+        "startMs": 9918,
+        "endMs": 10585
+      },
+      {
+        "text": "alerts",
+        "startMs": 10585,
+        "endMs": 11095
       }
     ]
   },

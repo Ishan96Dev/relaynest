@@ -193,22 +193,6 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
         ],
         featured: false,
       },
-      {
-        id: "cicd-auto-github-release",
-        title: "Automated CI/CD GitHub Tagging & Detailed Release Notes Sync",
-        summary:
-          "Bumping package.json on main automatically verifies compliance/tests, creates an annotated vX.Y.Z Git tag, and publishes a GitHub Release synced with Added/Changed/Fixed/Removed changelogs, app features, and live codebase diffs.",
-        category: "Security & Infra",
-        kind: "New",
-        route: "/changelog",
-        routeLabel: "View Release History",
-        highlights: [
-          "Zero-duplicate SemVer detection via .github/workflows/release.yml",
-          "Auto-generated routes, API endpoints, Supabase migrations, and commit summary",
-          "Local preview anytime via pnpm release:notes + manual workflow_dispatch refresh",
-        ],
-        featured: false,
-      },
     ],
   },
   {

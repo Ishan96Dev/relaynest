@@ -82,10 +82,10 @@ SCENES = [
     },
     {
         "id": "integrationsApi",
-        "title": "APIs, Swagger UI & CI/CD Releases",
+        "title": "Integrations, API Keys & Swagger UI",
         "text": (
             "Connect Slack, Discord, and signed webhooks in Integrations, generate scoped A P I keys, "
-            "test live calls in Swagger U I, and ship synced GitHub releases automatically with detailed changelogs."
+            "and test live workspace endpoints inside interactive Swagger U I with instant notification alerts."
         ),
     },
     {

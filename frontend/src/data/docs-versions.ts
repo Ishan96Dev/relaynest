@@ -1318,109 +1318,16 @@ const V020_OVERRIDES: Record<string, (base: PageGuide) => PageGuide> = {
     ...g,
     callouts: [
       {
-        tone: "success",
-        badge: "Automated CI/CD Release",
-        title: "Auto-Tagged GitHub Releases Synced With package.json",
-        body: "Whenever package.json version changes on main, .github/workflows/release.yml runs pnpm audit:compliance, typecheck, and tests, pushes an annotated vX.Y.Z Git tag, and publishes a GitHub Release with detailed Added/Changed/Fixed/Removed changelogs, app features, routes, API endpoints, and Supabase migrations generated via scripts/generate-release-notes.mjs.",
-      },
-      ...(g.callouts ?? []),
-    ],
-    steps: [
-      ...g.steps,
-      {
-        title: "Automated CI/CD Tagging & Synced GitHub Releases",
-        detail:
-          "Preview upcoming GitHub release notes locally anytime with `pnpm release:notes`. Merging a `package.json` version bump to `main` automatically tags `v<version>` and publishes the synced GitHub Release after all security, accessibility, and test gates pass.",
+        tone: "info",
+        badge: "Verified Security & Accessibility",
+        title: "Continuous Protection Across Every Screen",
+        body: "All public pages, workspace screens, strict CSP/HSTS headers, skip-to-content landmarks, keyboard focus handling, and privacy policies are continuously verified for WCAG 2.1 AA accessibility and zero-trust security.",
       },
     ],
   }),
 };
 
-const V020_CHANGELOG_MOBILE_GUIDE: PageGuide = {
-  id: "changelog-mobile",
-  group: "Start Here",
-  route: "/changelog · CI/CD Releases · Mobile PWA",
-  badge: "New in v0.2.0",
-  title: "Changelog, CI/CD Releases & Mobile PWA",
-  purpose:
-    "Explore every shipped release on /changelog and the auto-updated What's New landing showcase, ship synced GitHub tags & detailed release notes automatically on package.json bumps, and enjoy smooth Android 16+ & iOS Safari touch and video fullscreen UX.",
-  iconKey: "sparkles",
-  gif: {
-    kind: "gif",
-    src: "/images/docs/gifs/changelog.gif",
-    alt: "Recorded walkthrough filtering /changelog releases, viewing Automated CI/CD Release Sync, and touring the dynamic What's New section",
-    caption: "Live Walkthrough: searching & filtering /changelog by category, inspecting Automated CI/CD Release Sync, and exploring the auto-synced What's New landing section.",
-  },
-  callouts: [
-    {
-      tone: "info",
-      badge: "Auto-Synced Showcase & GitHub CI/CD",
-      title: "Dynamic What's New + Automated GitHub Releases",
-      body: "Both the landing page's What's New showcase and /changelog auto-sync with live model/template counts. On GitHub, bumping package.json on main automatically tags vX.Y.Z and publishes a GitHub Release with full Added/Changed/Fixed/Removed changelogs, app features, routes, APIs, and database migrations.",
-    },
-    {
-      tone: "success",
-      badge: "Android 16+ & iOS Ready",
-      title: "Zero-Zoom Touch Inputs, Push Alerts & Native Video Fullscreen",
-      body: "Every public, auth, and dashboard screen uses 100dvh safe-area layouts, 16px touch inputs, tactile press animations, native iOS webkitEnterFullscreen + CSS viewport fallback, and cross-browser Android 13–16+ / iOS PWA push notifications.",
-    },
-  ],
-  screenshots: [
-    {
-      kind: "image",
-      src: "/images/docs/pages/changelog.png",
-      alt: "RelayNest Product Changelog page with live model/template stats, search bar, and category filters",
-      caption: "Product Changelog (/changelog): navigable directly from the top header with search, category pills, and live release timeline.",
-    },
-    {
-      kind: "image",
-      src: "/images/docs/pages/changelog-filters-zoom.png",
-      alt: "Zoomed-in Product Changelog live counters, keyword search bar, and category filter tabs",
-      caption: "Zoom-In — Changelog Live Counters & Category Filters: filter releases by AI Models, Telegram & Agents, Creative Studio, Analytics & Limits, Notifications & UX, or Security & Infra.",
-    },
-    {
-      kind: "image",
-      src: "/images/docs/pages/changelog-cicd-zoom.png",
-      alt: "Zoomed-in Automated CI/CD GitHub Tagging & Detailed Release Notes Sync card inside /changelog",
-      caption: "Zoom-In — Automated CI/CD GitHub Release Sync: package.json version changes on main auto-tag vX.Y.Z and publish full changelogs & codebase diffs to GitHub Releases.",
-    },
-    {
-      kind: "image",
-      src: "/images/docs/pages/whats-new-live-zoom.png",
-      alt: "Zoomed-in Dynamic What's New live platform stats strip and Latest Models ticker on the landing page",
-      caption: "Zoom-In — Dynamic What's New Live Strip: auto-updates active model counts, OCR models, AI templates, and newest model links directly from the live catalog.",
-    },
-    {
-      kind: "image",
-      src: "/images/docs/pages/landing-whats-new.png",
-      alt: "Dynamic What's New section on the RelayNest landing page highlighting latest shipped models and features",
-      caption: "Dynamic What's New Section: interactive feature showcase right on the RelayNest homepage.",
-    },
-  ],
-  steps: [
-    {
-      title: "Browse Releases on /changelog or Homepage What's New",
-      detail:
-        "Click Changelog (with the New badge) in the landing page header or workspace footer to search releases by keyword or filter across all 6 feature categories.",
-    },
-    {
-      title: "Ship Synced GitHub Tags & Releases Automatically",
-      detail:
-        "Update the SemVer version in `package.json` (in lockstep with `app-version.ts` and `CHANGELOG.md`), preview notes locally via `pnpm release:notes`, and push to `main`. GitHub Actions (`.github/workflows/release.yml`) automatically verifies tests, pushes the `v<version>` tag, and publishes a full GitHub Release.",
-    },
-    {
-      title: "Install on Android 13–16+ or iOS for Native App Experience",
-      detail:
-        "Open RelayNest in Android Chrome/Edge/Samsung Internet/Firefox or iOS Safari, tap Install / Add to Home Screen, and enjoy notch-safe layouts, tactile touch animations, native video fullscreen, and OS-level push notifications.",
-    },
-  ],
-};
-
-const V020_GUIDES: PageGuide[] = [
-  ...V010_GUIDES.slice(0, 2).map((g) => (V020_OVERRIDES[g.id] ? V020_OVERRIDES[g.id]!(g) : g)),
-  V020_CHANGELOG_MOBILE_GUIDE,
-  ...V010_GUIDES.slice(2).map((g) => (V020_OVERRIDES[g.id] ? V020_OVERRIDES[g.id]!(g) : g)),
-];
+const V020_GUIDES: PageGuide[] = V010_GUIDES.map((g) => (V020_OVERRIDES[g.id] ? V020_OVERRIDES[g.id]!(g) : g));
 
 // Frozen archive of v0.0.9 documentation so historical version views never mutate when new releases launch.
 const V009_GUIDES: PageGuide[] = V010_GUIDES.filter(
@@ -1452,14 +1359,14 @@ export const DOC_RELEASES: DocsReleaseVersion[] = [
     releasedAt: "December 5, 2026",
     isCurrent: true,
     summary:
-      "Latest workspace release featuring Active OpenAI GPT-6/5.6 & Google Gemini 4/3.8 OCR Models, Live BYOK API Key Verification, Telegram Command Auto-Fill & Image-to-Prompt, Reference-Photo Thumbnails & /remix, Agentic Closing Analysis, INR/USD Hard Paid Spend Limits, Windows/Android 13–16+/iOS PWA Browser Push Notifications, Automated CI/CD GitHub Releases, Changelog, and Mobile Touch & Video Fullscreen.",
+      "Latest workspace release featuring Active OpenAI GPT-6/5.6 & Google Gemini 4/3.8 OCR Models, Live BYOK API Key Verification, Telegram Command Auto-Fill & Image-to-Prompt, Reference-Photo Thumbnails & /remix, Agentic Closing Analysis, INR/USD Hard Paid Spend Limits, Windows/Android 13–16+/iOS PWA Browser Push Notifications, and Mobile Touch & Video Fullscreen.",
     highlights: [
       "OpenAI GPT-6 & Gemini 4 OCR",
       "Live BYOK Key Checks",
       "Command Auto-Fill",
+      "Reference-Photo Studios",
       "INR/USD Spend Limits",
       "Android 16+ & iOS Push",
-      "Auto CI/CD Releases",
     ],
     guides: V020_GUIDES,
   },
