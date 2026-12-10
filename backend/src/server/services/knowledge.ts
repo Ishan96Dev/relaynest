@@ -16,13 +16,12 @@ import { embedMany, rateLimit } from "@backend/server/ai/provider";
 import { withUsageScope } from "@backend/server/ai/usage";
 import { chunkText } from "@backend/server/knowledge/chunk";
 import {
-  extractFileText,
   KnowledgeError,
   kindFromFilename,
   MAX_FILE_BYTES,
   type DocKind,
   type FileDocKind,
-} from "@backend/server/knowledge/extract";
+} from "@backend/server/knowledge/types";
 import {
   normalizePublicUrl,
   scrapeWebsite,
@@ -1094,6 +1093,7 @@ async function processDocumentInner(workspaceId: string, documentId: string, opt
       const dl = await admin.storage.from(BUCKET).download(doc.storage_path as string);
       if (dl.error || !dl.data) throw new KnowledgeError("The stored file could not be read.");
       const bytes = new Uint8Array(await dl.data.arrayBuffer());
+      const { extractFileText } = await import("@backend/server/knowledge/extract");
       const text = await extractFileText(doc.kind as FileDocKind, bytes, String(doc.name));
       totalExtractedChars = text.length;
       await log("success", "extract", `Extracted ${text.length.toLocaleString()} characters from "${doc.name as string}".`);

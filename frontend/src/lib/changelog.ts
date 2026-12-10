@@ -1,5 +1,5 @@
 import { MODEL_CATALOG, PROVIDER_CATALOG } from "@backend/server/ai/model-catalog";
-import { AGENT_TEMPLATES, AGENTIC_TEMPLATES } from "@/lib/agent-templates";
+import { AGENT_TEMPLATE_COUNTS } from "@/lib/agent-template-counts";
 import { APP_VERSION } from "@/lib/app-version";
 import {
   CHANGELOG_CATEGORIES,
@@ -289,8 +289,8 @@ export function getDynamicWhatsNew(limit = 6): DynamicWhatsNewSnapshot {
       paidModels: paidModels.length,
       ocrAndVisionModels: ocrAndVisionModels.length,
       providerCount: PROVIDER_CATALOG.filter((p) => p.isActive).length,
-      agentTemplates: AGENT_TEMPLATES.length,
-      agenticTemplates: AGENTIC_TEMPLATES.length,
+      agentTemplates: AGENT_TEMPLATE_COUNTS.total,
+      agenticTemplates: AGENT_TEMPLATE_COUNTS.agentic,
       newestModelNames,
     },
     highlights,

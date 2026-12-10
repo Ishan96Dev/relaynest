@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import { expect } from "./expect";
 import { CHANGELOG_CATEGORIES, CHANGELOG_RELEASES, getDynamicWhatsNew } from "@/lib/changelog";
+import { AGENT_TEMPLATE_COUNTS } from "@/lib/agent-template-counts";
+import { AGENT_TEMPLATES, AGENTIC_TEMPLATES } from "@/lib/agent-templates";
 import { DOC_RELEASES } from "@/data/docs-versions";
 import { APP_VERSION } from "@/lib/app-version";
 
@@ -12,7 +14,9 @@ describe("dynamic changelog & docs release sync", () => {
     expect(snap.stats.paidModels >= 10).toBe(true);
     expect(snap.stats.ocrAndVisionModels >= 10).toBe(true);
     expect(snap.stats.providerCount >= 4).toBe(true);
-    expect(snap.stats.agentTemplates >= 20).toBe(true);
+    expect(snap.stats.agentTemplates).toBe(AGENT_TEMPLATES.length);
+    expect(AGENT_TEMPLATE_COUNTS.total).toBe(AGENT_TEMPLATES.length);
+    expect(AGENT_TEMPLATE_COUNTS.agentic).toBe(AGENTIC_TEMPLATES.length);
     expect(snap.stats.newestModelNames.length).toBe(6);
     expect(snap.highlights.length).toBe(6);
   });
