@@ -14,6 +14,7 @@ import { Tilt } from "@/components/motion/tilt";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
+import { getDynamicWhatsNew } from "@/lib/changelog";
 
 const strip: [LucideIcon, string, string][] = [
   [Layers, "Multiple Bot", "Management"], [Code2, "No-Code", "Configuration"], [LayoutGrid, "Reusable", "Bot Templates"], [Activity, "Real-Time", "Activity Monitoring"], [KeyRound, "Secure", "Bot Token Management"],
@@ -69,6 +70,7 @@ function SectionTitle({ badge, pre, accent, post, sub }: { badge: string; pre?: 
 }
 
 export default function LandingPage() {
+  const whatsNew = getDynamicWhatsNew(6);
   return (
     <>
       {/* HERO */}
@@ -82,17 +84,17 @@ export default function LandingPage() {
               <Badge tone="primary" className="rounded-full px-3.5 py-1.5 text-xs"><Send className="size-3.5" aria-hidden />No-Code Telegram Bot Platform</Badge>
             </div>
             <h1 className="mt-5 text-[clamp(1.95rem,7.4vw,3.4rem)] font-extrabold leading-[1.08] tracking-tight sm:leading-[1.06]">
-              <SplitText as="span" text="Build Telegram Bots." className="block lg:whitespace-nowrap" delay={100} />{" "}
-              <SplitText as="span" text="Automate Everything." rainbow className="block lg:whitespace-nowrap" delay={400} />
+              <SplitText as="span" text="Build Telegram Bots." immediate className="block lg:whitespace-nowrap" delay={60} />{" "}
+              <SplitText as="span" text="Automate Everything." rainbow immediate className="block lg:whitespace-nowrap" delay={260} />
             </h1>
             <p className="fade-up mt-4 max-w-[520px] text-[15.5px] leading-relaxed text-foreground/80 sm:mt-5 sm:text-[17px]" style={{ "--d": "220ms" } as React.CSSProperties}>
               Create, configure, and manage powerful Telegram bots &amp; AI agents from one simple platform. Connect OpenAI GPT-6, Google Gemini 4, and NVIDIA models, automate conversations, and control spend in real time.
             </p>
             <div className="fade-up mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center" style={{ "--d": "340ms" } as React.CSSProperties}>
-              <ButtonLink href="/signup" size="lg" className="w-full px-5 sm:w-auto">Start Building <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden /></ButtonLink>
+              <ButtonLink href="/signup" prefetch={false} size="lg" className="w-full px-5 sm:w-auto">Start Building <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden /></ButtonLink>
               <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3">
-                <ButtonLink href="/#product-video" variant="subtle" size="lg" className="border-lavender/50 px-3.5 text-xs sm:px-5 sm:text-sm">Watch Video</ButtonLink>
-                <ButtonLink href="/changelog" variant="outline" size="lg" className="border-border px-3.5 text-xs hover:border-lavender/60 sm:px-5 sm:text-sm">What&apos;s New</ButtonLink>
+                <ButtonLink href="/#product-video" prefetch={false} variant="subtle" size="lg" className="border-lavender/50 px-3.5 text-xs sm:px-5 sm:text-sm">Watch Video</ButtonLink>
+                <ButtonLink href="/changelog" prefetch={false} variant="outline" size="lg" className="border-border px-3.5 text-xs hover:border-lavender/60 sm:px-5 sm:text-sm">What&apos;s New</ButtonLink>
               </div>
             </div>
             <ul className="fade-up mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-foreground/80" style={{ "--d": "440ms" } as React.CSSProperties}>
@@ -159,7 +161,7 @@ export default function LandingPage() {
       <ProductVideoSection />
 
       {/* DYNAMIC WHAT'S NEW */}
-      <WhatsNewSection />
+      <WhatsNewSection snapshot={whatsNew} />
 
       {/* FEATURES */}
       <section id="features" className="mx-auto max-w-[1280px] scroll-mt-24 px-4 py-20 sm:px-6 lg:py-28">
@@ -198,7 +200,7 @@ export default function LandingPage() {
         <Reveal className="flex flex-wrap items-end justify-between gap-4">
           <div><Badge tone="primary" className="rounded-full px-3 py-1">Popular Templates</Badge>
             <h2 className="mt-3 text-3xl font-extrabold sm:text-[40px]"><SplitText text="Kickstart with" /> <SplitText text="Ready-to-Use Bot Templates" rainbow delay={200} /></h2><p className="mt-1 text-foreground/75">Pre-built, fully customizable templates for common use cases.</p></div>
-          <ButtonLink href="/templates" variant="outline" className="border-lavender/50">View All Templates <ArrowRight className="size-4" aria-hidden /></ButtonLink>
+          <ButtonLink href="/templates" prefetch={false} variant="outline" className="border-lavender/50">View All Templates <ArrowRight className="size-4" aria-hidden /></ButtonLink>
         </Reveal>
         <ul className="grid-cols-1 mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {templates.map(([I, t, d, tone, pop], i) => (

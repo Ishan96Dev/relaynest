@@ -49,6 +49,7 @@ const worker = {
     const url = new URL(request.url);
     if (
       url.pathname.startsWith("/video/") &&
+      url.pathname.endsWith(".mp4") &&
       (request.method === "GET" || request.method === "HEAD") &&
       env.ASSETS
     ) {

@@ -36,7 +36,7 @@ export function ScrollFillText({ text, accent = [], className }: { text: string;
     <p ref={wrap} aria-label={text} className={cn(className)}>
       {words.map((w, i) => (
         <React.Fragment key={i}>
-          <span data-w aria-hidden className={cn("scrub-word", accent.includes(w.replace(/[.,]/g, "")) && "rainbow-text")} style={{ opacity: 0.22 }}>{w}</span>
+          <span data-w aria-hidden className={cn("scrub-word", accent.includes(w.replace(/[.,]/g, "")) && "rainbow-text")}>{w}</span>
           {i < words.length - 1 && " "}
         </React.Fragment>
       ))}

@@ -12,10 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import {
-  getDynamicWhatsNew,
   type ChangelogCategory,
   type ChangeKind,
-} from "@/lib/changelog";
+  type DynamicWhatsNewSnapshot,
+} from "@/lib/changelog-types";
 import { cn } from "@/lib/utils";
 
 const CATEGORY_STYLE: Record<ChangelogCategory, { icon: LucideIcon; tone: TileTone }> = {
@@ -33,8 +33,7 @@ const KIND_TONE: Record<ChangeKind, "primary" | "info" | "success"> = {
   Fixed: "success",
 };
 
-export function WhatsNewSection() {
-  const snapshot = React.useMemo(() => getDynamicWhatsNew(6), []);
+export function WhatsNewSection({ snapshot }: { snapshot: DynamicWhatsNewSnapshot }) {
   const [selectedCategory, setSelectedCategory] = React.useState<"All" | ChangelogCategory>("All");
 
   const availableCategories = React.useMemo(() => {
@@ -90,10 +89,10 @@ export function WhatsNewSection() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <ButtonLink href="/changelog" size="md" className="w-full sm:w-auto">
+            <ButtonLink href="/changelog" prefetch={false} size="md" className="w-full sm:w-auto">
               Full Changelog <ArrowRight className="size-4" aria-hidden />
             </ButtonLink>
-            <ButtonLink href="/docs" variant="outline" size="md" className="w-full border-lavender/50 sm:w-auto">
+            <ButtonLink href="/docs" prefetch={false} variant="outline" size="md" className="w-full border-lavender/50 sm:w-auto">
               Read {snapshot.latestTag} Docs
             </ButtonLink>
           </div>
@@ -127,6 +126,7 @@ export function WhatsNewSection() {
               <Link
                 key={name}
                 href="/ai/models"
+                prefetch={false}
                 className="shrink-0 snap-start rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-foreground/90 transition hover:border-lavender hover:bg-primary/20"
               >
                 {name}
@@ -195,6 +195,7 @@ export function WhatsNewSection() {
                   <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3">
                     <Link
                       href={`/changelog#${item.id}`}
+                      prefetch={false}
                       className="text-xs font-semibold text-muted transition hover:text-lavender"
                     >
                       Release details
@@ -202,6 +203,7 @@ export function WhatsNewSection() {
                     {item.route && (
                       <Link
                         href={item.route}
+                        prefetch={false}
                         className="inline-flex items-center gap-1 text-xs font-bold text-lavender transition hover:translate-x-0.5"
                       >
                         {item.routeLabel ?? "Open"} <ArrowRight className="size-3.5" aria-hidden />

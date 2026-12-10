@@ -1,47 +1,23 @@
 import { MODEL_CATALOG, PROVIDER_CATALOG } from "@backend/server/ai/model-catalog";
 import { AGENT_TEMPLATES, AGENTIC_TEMPLATES } from "@/lib/agent-templates";
 import { APP_VERSION } from "@/lib/app-version";
+import {
+  CHANGELOG_CATEGORIES,
+  type ChangelogCategory,
+  type ChangeKind,
+  type ChangelogItem,
+  type ChangelogRelease,
+  type DynamicWhatsNewSnapshot,
+} from "@/lib/changelog-types";
 
-export type ChangelogCategory =
-  | "AI Models"
-  | "Telegram & Agents"
-  | "Creative Studio"
-  | "Analytics & Limits"
-  | "Notifications & UX"
-  | "Security & Infra";
-
-export type ChangeKind = "New" | "Improved" | "Fixed";
-
-export interface ChangelogItem {
-  id: string;
-  title: string;
-  summary: string;
-  category: ChangelogCategory;
-  kind: ChangeKind;
-  route?: string;
-  routeLabel?: string;
-  highlights?: string[];
-  featured?: boolean;
-}
-
-export interface ChangelogRelease {
-  version: string;
-  tag: string;
-  title: string;
-  releasedAt: string;
-  isLatest: boolean;
-  summary: string;
-  items: ChangelogItem[];
-}
-
-export const CHANGELOG_CATEGORIES: ChangelogCategory[] = [
-  "AI Models",
-  "Telegram & Agents",
-  "Creative Studio",
-  "Analytics & Limits",
-  "Notifications & UX",
-  "Security & Infra",
-];
+export {
+  CHANGELOG_CATEGORIES,
+  type ChangelogCategory,
+  type ChangeKind,
+  type ChangelogItem,
+  type ChangelogRelease,
+  type DynamicWhatsNewSnapshot,
+};
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
@@ -278,23 +254,6 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     ],
   },
 ];
-
-export interface DynamicWhatsNewSnapshot {
-  latestVersion: string;
-  latestTag: string;
-  latestReleasedAt: string;
-  latestTitle: string;
-  stats: {
-    activeModels: number;
-    paidModels: number;
-    ocrAndVisionModels: number;
-    providerCount: number;
-    agentTemplates: number;
-    agenticTemplates: number;
-    newestModelNames: string[];
-  };
-  highlights: ChangelogItem[];
-}
 
 /**
  * Dynamically computes the live "What's New" feed by merging the latest changelog release

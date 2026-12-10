@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ChangelogView } from "@/components/marketing/changelog-view";
+import { CHANGELOG_RELEASES, getDynamicWhatsNew } from "@/lib/changelog";
 
 export const metadata: Metadata = {
   title: "Changelog — What's New in RelayNest",
@@ -8,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function ChangelogPage() {
-  return <ChangelogView />;
+  const snapshot = getDynamicWhatsNew(6);
+  return <ChangelogView releases={CHANGELOG_RELEASES} snapshot={snapshot} />;
 }

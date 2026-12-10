@@ -63,15 +63,19 @@ export function ThemeToggle() {
     void setThemeAndSync(next);
   }
 
+  const label = isLight ? "Switch to dark theme" : "Switch to light theme";
+
   return (
     <button
       type="button"
-      aria-label={isLight ? "Switch to dark theme" : "Switch to light theme"}
-      title={isLight ? "Switch to dark theme" : "Switch to light theme"}
+      aria-label={label}
+      data-tip={label}
+      data-side="bottom"
       onClick={handleToggle}
       className="grid-cols-1 grid size-10 place-items-center rounded-lg text-foreground/90 transition hover:bg-foreground/5 active:scale-95"
     >
-      {isLight ? <Moon className="size-5" aria-hidden /> : <Sun className="size-5" aria-hidden />}
+      <Moon className="hidden size-5 light:block" aria-hidden />
+      <Sun className="block size-5 light:hidden" aria-hidden />
     </button>
   );
 }

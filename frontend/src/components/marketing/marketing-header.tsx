@@ -143,6 +143,7 @@ export function MarketingHeader() {
                       <Link
                         role="menuitem"
                         href={href}
+                        prefetch={false}
                         aria-current={active ? "page" : undefined}
                         onClick={() => setOpenDrop(null)}
                         className={cn(
@@ -171,6 +172,7 @@ export function MarketingHeader() {
               <Link
                 key={href}
                 href={href}
+                prefetch={false}
                 aria-current={active ? "page" : undefined}
                 className={cn("group relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 transition hover:text-foreground xl:px-3", active && "text-lavender")}
               >
@@ -209,7 +211,7 @@ export function MarketingHeader() {
               >
                 {RESOURCE_LINKS.map(([label, href]) => (
                   <li key={href} role="none">
-                    <Link role="menuitem" href={href} onClick={() => setOpenDrop(null)} className="block rounded-lg px-3 py-2 transition hover:bg-primary/10 hover:text-lavender focus:bg-primary/15 focus:text-lavender">
+                    <Link role="menuitem" href={href} prefetch={false} onClick={() => setOpenDrop(null)} className="block rounded-lg px-3 py-2 transition hover:bg-primary/10 hover:text-lavender focus:bg-primary/15 focus:text-lavender">
                       {label}
                     </Link>
                   </li>
@@ -221,8 +223,8 @@ export function MarketingHeader() {
 
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
-          <ButtonLink href="/login" variant="outline" className="hidden border-lavender/50 sm:inline-flex">Login</ButtonLink>
-          <ButtonLink href="/signup" className="hidden sm:inline-flex">Get Started</ButtonLink>
+          <ButtonLink href="/login" prefetch={false} variant="outline" className="hidden border-lavender/50 sm:inline-flex">Login</ButtonLink>
+          <ButtonLink href="/signup" prefetch={false} className="hidden sm:inline-flex">Get Started</ButtonLink>
           <button type="button" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="grid size-10 place-items-center rounded-xl border border-border bg-surface/60 transition active:scale-95 lg:hidden">
             {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
           </button>
@@ -237,6 +239,7 @@ export function MarketingHeader() {
                 <li key={href}>
                   <Link
                     href={href}
+                    prefetch={false}
                     tabIndex={open ? 0 : -1}
                     className={cn(
                       "flex min-h-11 items-center justify-between rounded-xl px-3 py-2.5 text-[15px] font-medium transition hover:bg-primary/10 active:bg-primary/15",
@@ -257,7 +260,7 @@ export function MarketingHeader() {
             <ul className="space-y-1">
               {RESOURCE_LINKS.map(([label, href]) => (
                 <li key={href}>
-                  <Link href={href} tabIndex={open ? 0 : -1} className="flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[15px] font-medium transition hover:bg-primary/10 active:bg-primary/15">
+                  <Link href={href} prefetch={false} tabIndex={open ? 0 : -1} className="flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[15px] font-medium transition hover:bg-primary/10 active:bg-primary/15">
                     {label}
                   </Link>
                 </li>
@@ -265,8 +268,8 @@ export function MarketingHeader() {
             </ul>
           </div>
           <div className="grid grid-cols-2 gap-3 border-t border-border/60 p-4">
-            <ButtonLink href="/login" variant="outline" tabIndex={open ? 0 : -1} className="min-h-11">Login</ButtonLink>
-            <ButtonLink href="/signup" tabIndex={open ? 0 : -1} className="min-h-11">Get Started</ButtonLink>
+            <ButtonLink href="/login" prefetch={false} variant="outline" tabIndex={open ? 0 : -1} className="min-h-11">Login</ButtonLink>
+            <ButtonLink href="/signup" prefetch={false} tabIndex={open ? 0 : -1} className="min-h-11">Get Started</ButtonLink>
           </div>
         </nav>
       </div>

@@ -25,18 +25,28 @@ function resolve(start: EventTarget | null): Target | null {
   let el = start instanceof Element ? start : null;
   while (el && el !== document.body) {
     if (el instanceof HTMLElement) {
+      const side = (el.dataset.side as TooltipSide) || "top";
+      // 1. Explicit React-managed `data-tip` always takes priority.
+      const explicitTip = el.dataset.tip?.trim();
+      if (explicitTip) return { el, text: explicitTip, side };
+
+      // 2. Take over native `title` without writing to `data-tip` (so dynamic React labels never go stale).
       const title = el.getAttribute("title")?.trim();
       if (title) {
-        // Take over the native tooltip, but keep an accessible name for icon-only controls.
-        el.dataset.tip = title;
+        el.dataset.rnNativeTitle = title;
         el.removeAttribute("title");
         if (!el.hasAttribute("aria-label") && isIconOnly(el)) el.setAttribute("aria-label", title);
+        return { el, text: title, side };
       }
-      const tip = el.dataset.tip;
-      if (tip) return { el, text: tip, side: (el.dataset.side as TooltipSide) || "top" };
+
+      // 3. Icon-only interactive controls use their live `aria-label` (always kept fresh by React).
       const label = el.getAttribute("aria-label")?.trim();
       const interactive = el.tagName === "BUTTON" || el.tagName === "A" || el.getAttribute("role") === "button";
-      if (label && interactive && isIconOnly(el)) return { el, text: label, side: "top" };
+      if (label && interactive && isIconOnly(el)) return { el, text: label, side };
+
+      // 4. Fallback to previously captured native `title` for non-icon controls.
+      const cachedTitle = el.dataset.rnNativeTitle?.trim();
+      if (cachedTitle) return { el, text: cachedTitle, side };
     }
     el = el.parentElement;
   }
@@ -74,20 +84,52 @@ export function TooltipLayer() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let current: HTMLElement | null = null;
     let lastHidden = 0;
+    let observer: MutationObserver | null = null;
+
+    const disconnectObserver = () => {
+      observer?.disconnect();
+      observer = null;
+    };
+
     const hide = () => {
       clearTimeout(timer);
+      disconnectObserver();
       if (current) { current.removeAttribute("aria-describedby"); lastHidden = Date.now(); }
       current = null;
       setTarget(null); setPlaced(null);
     };
+
+    const watchCurrent = (el: HTMLElement) => {
+      disconnectObserver();
+      observer = new MutationObserver(() => {
+        if (!current || !current.isConnected) { hide(); return; }
+        const fresh = resolve(current);
+        if (!fresh) { hide(); return; }
+        setTarget((prev) =>
+          prev && prev.el === fresh.el && prev.text === fresh.text && prev.side === fresh.side ? prev : fresh,
+        );
+      });
+      observer.observe(el, {
+        attributes: true,
+        attributeFilter: ["data-tip", "data-side", "title", "aria-label"],
+      });
+    };
+
     const show = (t: Target, delay: number) => {
-      if (current === t.el) return;
+      if (current === t.el) {
+        setTarget((prev) =>
+          prev && prev.el === t.el && prev.text === t.text && prev.side === t.side ? prev : t,
+        );
+        return;
+      }
       hide();
       const run = () => {
         if (!t.el.isConnected) return;
-        current = t.el;
-        t.el.setAttribute("aria-describedby", ID);
-        setTarget(t);
+        const fresh = resolve(t.el) ?? t;
+        current = fresh.el;
+        fresh.el.setAttribute("aria-describedby", ID);
+        setTarget(fresh);
+        watchCurrent(fresh.el);
       };
       // Moving between neighbouring controls feels better with no delay once a tooltip was just visible.
       const wait = Date.now() - lastHidden < WARM_MS ? 0 : delay;

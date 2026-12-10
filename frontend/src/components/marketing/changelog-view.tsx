@@ -12,11 +12,11 @@ import { Card } from "@/components/ui/card";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import {
   CHANGELOG_CATEGORIES,
-  CHANGELOG_RELEASES,
-  getDynamicWhatsNew,
   type ChangelogCategory,
   type ChangeKind,
-} from "@/lib/changelog";
+  type ChangelogRelease,
+  type DynamicWhatsNewSnapshot,
+} from "@/lib/changelog-types";
 import { cn } from "@/lib/utils";
 
 const CATEGORY_META: Record<ChangelogCategory, { icon: LucideIcon; tone: TileTone }> = {
@@ -34,14 +34,19 @@ const KIND_BADGE: Record<ChangeKind, "primary" | "info" | "success"> = {
   Fixed: "success",
 };
 
-export function ChangelogView() {
+export function ChangelogView({
+  releases,
+  snapshot,
+}: {
+  releases: ChangelogRelease[];
+  snapshot: DynamicWhatsNewSnapshot;
+}) {
   const [query, setQuery] = React.useState("");
   const [category, setCategory] = React.useState<"All" | ChangelogCategory>("All");
-  const snapshot = React.useMemo(() => getDynamicWhatsNew(6), []);
 
   const filteredReleases = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    return CHANGELOG_RELEASES.map((rel) => {
+    return releases.map((rel) => {
       const items = rel.items.filter((item) => {
         const catOk = category === "All" || item.category === category;
         if (!catOk) return false;
@@ -56,7 +61,7 @@ export function ChangelogView() {
       });
       return { ...rel, items };
     }).filter((rel) => rel.items.length > 0);
-  }, [query, category]);
+  }, [query, category, releases]);
 
   const totalMatches = filteredReleases.reduce((acc, r) => acc + r.items.length, 0);
 
@@ -87,10 +92,10 @@ export function ChangelogView() {
           </div>
 
           <div className="flex flex-wrap gap-2.5">
-            <ButtonLink href="/docs" variant="subtle" size="md" className="w-full sm:w-auto">
+            <ButtonLink href="/docs" prefetch={false} variant="subtle" size="md" className="w-full sm:w-auto">
               Read {snapshot.latestTag} Docs
             </ButtonLink>
-            <ButtonLink href="/signup" size="md" className="w-full sm:w-auto">
+            <ButtonLink href="/signup" prefetch={false} size="md" className="w-full sm:w-auto">
               Try Latest Free <ArrowRight className="size-4" aria-hidden />
             </ButtonLink>
           </div>
@@ -102,7 +107,7 @@ export function ChangelogView() {
             [String(snapshot.stats.activeModels), "Active AI Models"],
             [String(snapshot.stats.ocrAndVisionModels), "Vision & OCR Models"],
             [`${snapshot.stats.agentTemplates}+`, "AI Agent Templates"],
-            [String(CHANGELOG_RELEASES.length), "Published Releases"],
+            [String(releases.length), "Published Releases"],
           ].map(([num, label]) => (
             <div
               key={label}
@@ -256,6 +261,7 @@ export function ChangelogView() {
                         <div className="mt-auto pt-4">
                           <Link
                             href={item.route}
+                            prefetch={false}
                             className="inline-flex items-center gap-1.5 text-xs font-bold text-lavender transition hover:translate-x-0.5 hover:underline"
                           >
                             {item.routeLabel ?? "Explore feature"} <ArrowRight className="size-3.5" aria-hidden />

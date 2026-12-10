@@ -387,10 +387,14 @@ input[type="range"] { accent-color: rgb(var(--rn-primary)); }
 .art-aurora { animation: rn-art-aurora 11s ease-in-out infinite; }
 .art-twinkle { animation: rn-twinkle 3.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
 
-/* Word-by-word headline reveal (see components/motion/split-text.tsx). */
+/* Word-by-word headline reveal (see components/motion/split-text.tsx).
+ * Words stay visible by default on SSR first paint so slow/unhydrated JS never leaves blank headlines.
+ * Above-the-fold headlines use `.split-immediate` (pure CSS entrance); below-the-fold headlines only arm
+ * `.split-armed` after client JS mounts off-screen and reveal on scroll. */
 .word { display: inline-block; transform-origin: 50% 100%; }
-.js .split .word { opacity: 0; }
-.js .split.in .word { animation: rn-word-in 0.8s var(--ease-out-expo) both; animation-delay: calc(var(--i) * 70ms + var(--base, 0ms)); }
+.split.split-armed .word { opacity: 0; }
+.split.in .word,
+.split.split-immediate .word { animation: rn-word-in 0.8s var(--ease-out-expo) both; animation-delay: calc(var(--i) * 70ms + var(--base, 0ms)); }
 .word.rw {
   background-image: linear-gradient(100deg, var(--g1), var(--g2), var(--g3), var(--g4), var(--g5), var(--g6), var(--g1));
   background-size: 320% 100%;
@@ -398,8 +402,11 @@ input[type="range"] { accent-color: rgb(var(--rn-primary)); }
   background-clip: text;
   color: transparent;
   padding-bottom: 0.08em;
+  animation: rn-rainbow 6s linear infinite;
+  animation-delay: calc(var(--i) * -0.55s);
 }
-.js .split.in .word.rw { animation: rn-word-in 0.8s var(--ease-out-expo) both, rn-rainbow 6s linear infinite; animation-delay: calc(var(--i) * 70ms + var(--base, 0ms)), calc(var(--i) * -0.55s); }
+.split.in .word.rw,
+.split.split-immediate .word.rw { animation: rn-word-in 0.8s var(--ease-out-expo) both, rn-rainbow 6s linear infinite; animation-delay: calc(var(--i) * 70ms + var(--base, 0ms)), calc(var(--i) * -0.55s); }
 .scrub-word { transition: opacity 0.25s linear, color 0.25s linear; }
 
 .page-in { animation: rn-page-in 0.22s var(--ease-out-expo) both; }
@@ -423,15 +430,15 @@ button:not(:disabled):hover > svg:not(.animate-spin):not(.no-icon-motion), a:not
 .skeleton { background: linear-gradient(90deg, rgb(var(--rn-surface-2)) 25%, rgb(var(--rn-primary) / 0.14) 50%, rgb(var(--rn-surface-2)) 75%); background-size: 200% 100%; animation: rn-shimmer 1.6s linear infinite; border-radius: 0.5rem; }
 .animated-gradient { background-size: 220% 220%; animation: rn-pan 10s ease infinite; }
 
-/* Scroll reveal: hidden only when JS is available, so content never disappears without it. */
-.js .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.8s var(--ease-out-expo), transform 0.8s var(--ease-out-expo); transition-delay: var(--d, 0ms); will-change: opacity, transform; }
-.js .reveal.in { opacity: 1; transform: none; will-change: auto; }
-.js .reveal-left { transform: translateX(-32px); }
-.js .reveal-right { transform: translateX(32px); }
-.js .reveal-zoom { transform: scale(0.94); }
-.js .reveal-left.in, .js .reveal-right.in, .js .reveal-zoom.in { transform: none; }
-.js .draw-line { transform-origin: left; transform: scaleX(0); transition: transform 1.4s var(--ease-out-expo) 0.2s; }
-.js .draw-line.in { transform: scaleX(1); }
+/* Scroll reveal: content stays visible on SSR first paint; `.reveal-armed` is only added client-side for off-screen elements. */
+.reveal.reveal-armed { opacity: 0; transform: translateY(28px); transition: opacity 0.8s var(--ease-out-expo), transform 0.8s var(--ease-out-expo); transition-delay: var(--d, 0ms); will-change: opacity, transform; }
+.reveal.in { opacity: 1; transform: none; transition: opacity 0.8s var(--ease-out-expo), transform 0.8s var(--ease-out-expo); transition-delay: var(--d, 0ms); will-change: auto; }
+.reveal-left.reveal-armed { transform: translateX(-32px); }
+.reveal-right.reveal-armed { transform: translateX(32px); }
+.reveal-zoom.reveal-armed { transform: scale(0.94); }
+.reveal-left.in, .reveal-right.in, .reveal-zoom.in { transform: none; }
+.draw-line.reveal-armed { transform-origin: left; transform: scaleX(0); transition: transform 1.4s var(--ease-out-expo) 0.2s; }
+.draw-line.in { transform-origin: left; transform: scaleX(1); transition: transform 1.4s var(--ease-out-expo) 0.2s; }
 
 /* 3D tilt surface (see components/motion/tilt.tsx). */
 .tilt { transform-style: preserve-3d; transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.25s ease-out; will-change: transform; }
@@ -513,7 +520,7 @@ html.compact-ui .rn-table tbody td { padding-top: 0.42rem; padding-bottom: 0.42r
 [data-editor-theme="contrast"] .react-flow__minimap { background: #09091f; border-color: #818cf8; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-  .js .reveal { opacity: 1; transform: none; }
+  .reveal.reveal-armed, .split.split-armed .word { opacity: 1; transform: none; }
   .tilt { transform: none !important; }
 }
 

@@ -438,8 +438,8 @@ export function ProductVideoSection() {
               src={videoSrc}
               className="h-full w-full object-contain"
               playsInline
-              preload="metadata"
-              poster="/video/relaynest-product-demo-poster.png"
+              preload="none"
+              poster="/video/relaynest-product-demo-poster.webp"
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
               onEnded={() => {

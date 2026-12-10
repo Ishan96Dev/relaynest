@@ -56,7 +56,7 @@ export function MarketingFooter() {
             <ul className="mt-3 space-y-2 text-sm text-foreground/75">
               {items.map(([l, h]) => (
                 <li key={l}>
-                  <Link href={h} className="inline-block transition hover:translate-x-0.5 hover:text-lavender">
+                  <Link href={h} prefetch={false} className="inline-block transition hover:translate-x-0.5 hover:text-lavender">
                     {l}
                   </Link>
                 </li>
@@ -75,7 +75,7 @@ export function MarketingFooter() {
             {LEGAL_STRIP_LINKS.map((item, idx) => (
               <span key={item.href} className="inline-flex items-center gap-2.5">
                 {idx > 0 && <span aria-hidden className="text-border">|</span>}
-                <Link href={item.href} className="transition hover:text-lavender hover:underline">
+                <Link href={item.href} prefetch={false} className="transition hover:text-lavender hover:underline">
                   {item.label}
                 </Link>
               </span>
@@ -97,6 +97,7 @@ export function MarketingFooter() {
             <Tooltip content="Contact Support" side="top">
               <Link
                 href="/contact"
+                prefetch={false}
                 aria-label="Contact us"
                 className="grid size-9 place-items-center rounded-full border border-border transition hover:-translate-y-0.5 hover:border-lavender/60 hover:text-lavender"
               >

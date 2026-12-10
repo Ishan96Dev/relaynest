@@ -39,7 +39,7 @@ export default function PricingPage() {
       <section className="mx-auto max-w-[1280px] px-4 pb-12 pt-14 text-center sm:px-6 lg:pt-20">
         <div className="fade-up"><PricingBadge /></div>
         <h1 className="mx-auto mt-5 max-w-3xl text-[clamp(2.2rem,5vw,3.6rem)] font-extrabold leading-[1.06] tracking-tight">
-          <SplitText text="Simple, transparent" delay={80} /> <SplitText text="pricing" rainbow delay={320} />
+          <SplitText text="Simple, transparent" immediate delay={80} /> <SplitText text="pricing" rainbow immediate delay={320} />
         </h1>
         <p className="fade-up mx-auto mt-4 max-w-xl text-lg text-foreground/75" style={{ "--d": "300ms" } as React.CSSProperties}>
           Start free and grow when you are ready. No hidden fees, and no credit card to get started.

@@ -26,7 +26,7 @@ export interface FullscreenMediaItem {
 export const PRODUCT_VIDEO_MEDIA: FullscreenMediaItem = {
   kind: "video",
   src: "/video/relaynest-product-demo.mp4",
-  poster: "/video/relaynest-product-demo-poster.png",
+  poster: "/video/relaynest-product-demo-poster.webp",
   pageTitle: "RelayNest Product Tour Video",
   alt: "RelayNest full product tour video with voiceover and synchronized captions",
   caption: "Full RelayNest Product Walkthrough Video — Voiceover, Sound Design & Synchronized Captions.",

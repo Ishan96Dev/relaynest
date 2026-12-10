@@ -52,7 +52,7 @@ gtag('js',new Date());gtag('config',${JSON.stringify(GA_ID)},{send_page_view:fal
             <BarChart3 className="mt-0.5 size-5 shrink-0 text-lavender" aria-hidden />
             <div className="text-sm leading-snug">
               <p className="font-bold">Help us improve RelayNest</p>
-              <p className="mt-1 text-foreground/80">Allow anonymous analytics cookies so we can see which pages are used. See our <Link href="/privacy" className="font-semibold text-lavender underline">privacy policy</Link>.</p>
+              <p className="mt-1 text-foreground/80">Allow anonymous analytics cookies so we can see which pages are used. See our <Link href="/privacy" prefetch={false} className="font-semibold text-lavender underline">privacy policy</Link>.</p>
               <div className="mt-3 flex gap-2"><Button size="sm" onClick={() => decide("granted")}>Accept</Button><Button size="sm" variant="outline" onClick={() => decide("denied")}>Decline</Button></div>
             </div>
           </div>
